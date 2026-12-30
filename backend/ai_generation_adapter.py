@@ -1,7 +1,9 @@
 """AI image generation adapters for auditable case simulations."""
 from __future__ import annotations
 
+import base64
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
@@ -9,10 +11,13 @@ import hashlib
 import threading
 import time
 import uuid
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib import parse, request
+
+import requests
 
 from . import stress
 
@@ -36,7 +41,26 @@ PS_AUTOMATION_ENV = Path(
 )
 DEFAULT_PRIMARY_IMAGE_MODEL = "image-2"
 DEFAULT_FALLBACK_IMAGE_MODEL = "gemini-3-pro-image-preview-4k"
+DEFAULT_DIRECT_IMAGE_MODEL = "gpt-image-2.6-flare"
+CURATED_DIRECT_IMAGE_MODELS: tuple[str, ...] = (
+    "gpt-image-2.6-flare",
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6",
+    "gpt-image-2.5-flare",
+    "gpt-image-2.5-sunburst",
+    "gpt-image-2.5",
+    "gpt-image-2",
+    "gpt-image-2-vip",
+    "gemini-3.1-flash-image-preview",
+    "gemini-3-pro-image-preview-2k-vip",
+    "gemini-3-pro-image-preview-vip",
+    "nano-banana",
+)
 KNOWN_TUZI_IMAGE_MODELS = [
+    "gpt-image-2.6-flare",
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.5-flare",
+    "gpt-image-2.5-sunburst",
     "gemini-3-pro-image-preview-4k",
     "gemini-3-pro-image-preview-2k-vip",
     "gemini-3-pro-image-preview-vip",
@@ -44,7 +68,50 @@ KNOWN_TUZI_IMAGE_MODELS = [
     "gpt-image-2",
     "gpt-image-2-vip",
 ]
+_UPSTREAM_MODELS_CACHE_TTL_SEC = 120.0
+_UPSTREAM_MODELS_CACHE: dict[tuple[str, bool], tuple[float, dict[str, Any]]] = {}
+_UPSTREAM_MODELS_LOCK = threading.Lock()
 COMFYUI_PROVIDER = "comfyui_local"
+DIRECT_IMAGES_EDITS_PROVIDER = "direct_images_edits"
+DIRECT_IMAGES_GENERATIONS_PROVIDER = "direct_images_generations"
+DIRECT_IMAGES_EDITS_TIMEOUT_SEC = int(os.environ.get("CASE_WORKBENCH_DIRECT_EDIT_TIMEOUT_SEC", "180"))
+DIRECT_RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
+DIRECT_AUTH_ERROR_STATUS_CODES = {401, 403}
+
+
+class DirectProviderError(RuntimeError):
+    """Structured error from direct image endpoints carrying retry/fallback telemetry."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        error_category: str = "upstream_error",
+        attempts: list[dict[str, Any]] | None = None,
+        duration_ms: int = 0,
+    ) -> None:
+        super().__init__(message)
+        self.error_category = error_category
+        self.attempts = list(attempts or [])
+        self.duration_ms = duration_ms
+
+
+def _direct_max_retries() -> int:
+    try:
+        return max(0, min(5, int(os.environ.get("CASE_WORKBENCH_DIRECT_MAX_RETRIES", "2"))))
+    except ValueError:
+        return 2
+
+
+def _direct_retry_base_sec() -> float:
+    try:
+        return max(0.0, min(10.0, float(os.environ.get("CASE_WORKBENCH_DIRECT_RETRY_BASE_SEC", "1.0"))))
+    except ValueError:
+        return 1.0
+
+
+def _parse_fallback_models(raw: str) -> list[str]:
+    return [item.strip() for item in str(raw or "").replace("\n", ",").split(",") if item.strip()]
 COMFYUI_BASE_URL = os.environ.get(
     "CASE_WORKBENCH_COMFYUI_BASE_URL",
     os.environ.get("COMFYUI_BASE_URL", "http://127.0.0.1:8188"),
@@ -200,6 +267,262 @@ def _ps_env_value(name: str, fallback: str = "") -> str:
     return _read_env_file(PS_AUTOMATION_ENV).get(name, fallback).strip()
 
 
+def _direct_env(name: str, fallback: str = "") -> str:
+    """Read direct image-edit settings from env or a configured env file.
+
+    The original PS/Tuzi automation read from ``PS_AUTOMATION_ENV``. The direct
+    provider is intentionally decoupled from that missing skill: callers can set
+    ``CASE_WORKBENCH_DIRECT_ENV_FILE`` (for example to image-workbench's
+    ``.env.local``) or provide normal environment variables.
+    """
+    if os.environ.get(name):
+        return str(os.environ[name]).strip()
+    candidates: list[Path] = []
+    configured = os.environ.get("CASE_WORKBENCH_DIRECT_ENV_FILE")
+    if configured:
+        candidates.append(Path(configured).expanduser())
+    candidates.append(PS_AUTOMATION_ENV)
+    for path in candidates:
+        values = _read_env_file(path)
+        if values.get(name):
+            return values[name].strip()
+    return fallback
+
+
+def direct_images_edits_status() -> dict[str, Any]:
+    """Return non-secret readiness metadata for the direct image-edit provider."""
+    base_url = _direct_env("SMART_RETOUCH_DIRECT_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    endpoint = _direct_env("SMART_RETOUCH_DIRECT_IMAGES_EDITS_URL", "") or f"{base_url}/images/edits"
+    model = _direct_env("SMART_RETOUCH_DIRECT_MODEL", DEFAULT_DIRECT_IMAGE_MODEL)
+    api_key = _direct_env("SMART_RETOUCH_DIRECT_API_KEY", "")
+    host = (parse.urlparse(base_url).hostname or "").lower()
+    is_local = host in {"127.0.0.1", "localhost", "::1"}
+    if not model:
+        status, ready, reason = "blocked_missing_model", False, "未配置 direct images edits model"
+    elif not api_key and not is_local:
+        status, ready, reason = "blocked_missing_api_key", False, "未配置 direct images edits API key"
+    else:
+        status, ready, reason = "ready", True, ""
+    return {
+        "provider": DIRECT_IMAGES_EDITS_PROVIDER,
+        "ready": ready,
+        "status": status,
+        "reason": reason,
+        "model": model,
+        "recommended_models": list(CURATED_DIRECT_IMAGE_MODELS),
+        "fallback_models": _parse_fallback_models(_direct_env("SMART_RETOUCH_DIRECT_FALLBACK_MODELS", "")),
+        "base_url": base_url,
+        "endpoint": endpoint,
+        "api_key_configured": bool(api_key),
+        "api_key_required": not is_local,
+        "is_local": is_local,
+        "timeout_sec": DIRECT_IMAGES_EDITS_TIMEOUT_SEC,
+        "max_retries": _direct_max_retries(),
+    }
+
+
+def direct_images_generations_status() -> dict[str, Any]:
+    """Return non-secret readiness metadata for the direct image-generation provider."""
+    base_url = _direct_env("SMART_RETOUCH_DIRECT_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    endpoint = _direct_env("SMART_RETOUCH_DIRECT_IMAGES_GENERATIONS_URL", "") or f"{base_url}/images/generations"
+    edits_endpoint = _direct_env("SMART_RETOUCH_DIRECT_IMAGES_EDITS_URL", "") or f"{base_url}/images/edits"
+    model = _direct_env("SMART_RETOUCH_DIRECT_GENERATION_MODEL", "") or _direct_env(
+        "SMART_RETOUCH_DIRECT_MODEL", DEFAULT_DIRECT_IMAGE_MODEL
+    )
+    api_key = _direct_env("SMART_RETOUCH_DIRECT_API_KEY", "")
+    host = (parse.urlparse(base_url).hostname or "").lower()
+    is_local = host in {"127.0.0.1", "localhost", "::1"}
+    if not model:
+        status, ready, reason = "blocked_missing_model", False, "未配置 direct images generations model"
+    elif not api_key and not is_local:
+        status, ready, reason = "blocked_missing_api_key", False, "未配置 direct images generations API key"
+    else:
+        status, ready, reason = "ready", True, ""
+    return {
+        "provider": DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "ready": ready,
+        "status": status,
+        "reason": reason,
+        "model": model,
+        "recommended_models": list(CURATED_DIRECT_IMAGE_MODELS),
+        "fallback_models": _parse_fallback_models(
+            _direct_env("SMART_RETOUCH_DIRECT_GENERATION_FALLBACK_MODELS", "")
+            or _direct_env("SMART_RETOUCH_DIRECT_FALLBACK_MODELS", "")
+        ),
+        "base_url": base_url,
+        "endpoint": endpoint,
+        "edits_endpoint": edits_endpoint,
+        "api_key_configured": bool(api_key),
+        "api_key_required": not is_local,
+        "is_local": is_local,
+        "timeout_sec": DIRECT_IMAGES_EDITS_TIMEOUT_SEC,
+        "max_retries": _direct_max_retries(),
+    }
+
+
+_IMAGE_MODEL_EXCLUDES = (
+    "video",
+    "veo",
+    "kling",
+    "seedance",
+    "vidu",
+    "suno",
+    "tts",
+    "whisper",
+    "embedding",
+    "sora",
+    "runway",
+    "luma",
+    "hailuo",
+    "audio",
+    "music",
+)
+_IMAGE_MODEL_INCLUDES = (
+    "gpt-image",
+    "image-2",
+    "imagen",
+    "flux",
+    "banana",
+    "seedream",
+    "ideogram",
+    "recraft",
+    "dall-e",
+    "midjourney",
+    "mj_",
+    "kolors",
+    "qwen-image",
+    "image-preview",
+    "-image",
+)
+
+
+def _is_likely_image_model(model_id: str) -> bool:
+    mid = model_id.strip().lower()
+    if not mid:
+        return False
+    if any(token in mid for token in _IMAGE_MODEL_EXCLUDES):
+        return False
+    return any(token in mid for token in _IMAGE_MODEL_INCLUDES)
+
+
+def _image_model_sort_key(model_id: str) -> tuple[int, str]:
+    mid = model_id.strip().lower()
+    if mid.startswith("gpt-image-2.6"):
+        rank = 0
+    elif mid.startswith("gpt-image-2.5"):
+        rank = 1
+    elif mid.startswith("gpt-image-2"):
+        rank = 2
+    elif mid.startswith("gemini-"):
+        rank = 3
+    else:
+        rank = 4
+    return (rank, mid)
+
+
+def list_direct_upstream_models(*, force_refresh: bool = False) -> dict[str, Any]:
+    """Read-only fetch of upstream ``GET /v1/models`` filtered to image-capable models."""
+    edits_status = direct_images_edits_status()
+    gen_status = direct_images_generations_status()
+    base_url = str(edits_status["base_url"]).rstrip("/")
+    api_key = _direct_env("SMART_RETOUCH_DIRECT_API_KEY", "")
+    is_local = bool(edits_status["is_local"])
+    cache_key = (base_url, bool(api_key))
+
+    if not force_refresh:
+        with _UPSTREAM_MODELS_LOCK:
+            cached_entry = _UPSTREAM_MODELS_CACHE.get(cache_key)
+            if cached_entry and (time.monotonic() - cached_entry[0]) < _UPSTREAM_MODELS_CACHE_TTL_SEC:
+                return {**cached_entry[1], "cached": True}
+
+    base_payload: dict[str, Any] = {
+        "base_url": base_url,
+        "default_edit_model": edits_status["model"],
+        "default_generation_model": gen_status["model"],
+        "curated_models": list(CURATED_DIRECT_IMAGE_MODELS),
+    }
+
+    if not api_key and not is_local:
+        return {
+            **base_payload,
+            "ready": False,
+            "source": "curated_fallback",
+            "cached": False,
+            "live_image_models": [],
+            "live_total_count": 0,
+            "error": "未配置 direct API key，仅展示推荐模型",
+        }
+
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    try:
+        response = requests.get(f"{base_url}/models", headers=headers, timeout=8)
+    except requests.RequestException as exc:
+        err_text = str(exc)
+        if api_key:
+            err_text = err_text.replace(api_key, "***")
+        return {
+            **base_payload,
+            "ready": False,
+            "source": "curated_fallback",
+            "cached": False,
+            "live_image_models": [],
+            "live_total_count": 0,
+            "error": f"拉取线上 /v1/models 失败: {err_text}"[:200],
+        }
+
+    if response.status_code >= 400:
+        return {
+            **base_payload,
+            "ready": False,
+            "source": "curated_fallback",
+            "cached": False,
+            "live_image_models": [],
+            "live_total_count": 0,
+            "error": f"拉取线上 /v1/models 失败: HTTP {response.status_code}"[:200],
+        }
+
+    try:
+        body = response.json()
+    except ValueError:
+        return {
+            **base_payload,
+            "ready": False,
+            "source": "curated_fallback",
+            "cached": False,
+            "live_image_models": [],
+            "live_total_count": 0,
+            "error": "拉取线上 /v1/models 失败: 响应非有效 JSON",
+        }
+
+    raw_items = body.get("data") if isinstance(body, dict) else []
+    seen_ids: set[str] = set()
+    all_ids: list[str] = []
+    if isinstance(raw_items, list):
+        for item in raw_items:
+            if not isinstance(item, dict):
+                continue
+            mid = str(item.get("id") or "").strip()
+            if mid and mid not in seen_ids:
+                seen_ids.add(mid)
+                all_ids.append(mid)
+    live_image_models = sorted(
+        [mid for mid in all_ids if _is_likely_image_model(mid)],
+        key=_image_model_sort_key,
+    )
+    result = {
+        **base_payload,
+        "ready": True,
+        "source": "upstream_live",
+        "cached": False,
+        "live_image_models": live_image_models,
+        "live_total_count": len(all_ids),
+        "error": None,
+    }
+    with _UPSTREAM_MODELS_LOCK:
+        _UPSTREAM_MODELS_CACHE[cache_key] = (time.monotonic(), dict(result))
+    return result
+
+
 def _split_model_list(raw: str, fallback: str) -> list[str]:
     items = [
         item.strip()
@@ -217,6 +540,8 @@ def get_ps_image_model_options() -> dict[str, Any]:
     Known Gemini quality variants are also shown so the UI can explicitly
     choose them when needed.
     """
+    direct = direct_images_edits_status()
+    direct_model = str(direct.get("model") or "").strip() if direct.get("ready") else ""
     primary = _split_model_list(
         _ps_env_value("TUZI_IMAGE_PRIMARY_MODELS", DEFAULT_PRIMARY_IMAGE_MODEL),
         DEFAULT_PRIMARY_IMAGE_MODEL,
@@ -224,7 +549,21 @@ def get_ps_image_model_options() -> dict[str, Any]:
     fallback = _ps_env_value("TUZI_IMAGE_FALLBACK_MODEL", DEFAULT_FALLBACK_IMAGE_MODEL) or DEFAULT_FALLBACK_IMAGE_MODEL
     ordered = list(dict.fromkeys([*primary, fallback, *KNOWN_TUZI_IMAGE_MODELS]))
     options: list[dict[str, Any]] = []
+    if direct_model:
+        options.append(
+            {
+                "value": direct_model,
+                "label": direct_model,
+                "source": "direct",
+                "group": DIRECT_IMAGES_EDITS_PROVIDER,
+                "group_label": "Direct Tuzi API",
+                "description": "当前已配置的直连图像模型（优先使用）",
+                "is_default": True,
+            }
+        )
     for model in ordered:
+        if model == direct_model:
+            continue
         if model in primary:
             source = "primary"
             group = "ps_router"
@@ -248,7 +587,7 @@ def get_ps_image_model_options() -> dict[str, Any]:
                 "group": group,
                 "group_label": group_label,
                 "description": desc,
-                "is_default": model == primary[0],
+                "is_default": (not direct_model) and (model == primary[0]),
             }
         )
     for profile_name in [
@@ -362,8 +701,13 @@ MD_CINEMATIC_ENHANCEMENTS = [
 ]
 
 
-def _finalize_prompt(prompt_body: str, model_name: str | None = None) -> str:
-    """Apply damping, pose alignment, and common clinical constraints."""
+def _finalize_prompt(
+    prompt_body: str,
+    model_name: str | None = None,
+    *,
+    include_pose_alignment: bool = True,
+) -> str:
+    """Apply damping, optional pose alignment, and common clinical constraints."""
     damping_pct = 0
     if model_name and model_name in _MODEL_STRENGTH_DAMPING:
         damping_pct = _MODEL_STRENGTH_DAMPING[model_name]
@@ -376,10 +720,16 @@ def _finalize_prompt(prompt_body: str, model_name: str | None = None) -> str:
             "这意味着目标里要求的 30% 变化应实际呈现为约 24% 的视觉体感，以维持真实感。\n"
         )
 
+    pose_block = (
+        f"--- 姿态对齐与差异化规范 ---\n{_POSE_ALIGNMENT_CLAUSE}\n\n"
+        if include_pose_alignment
+        else ""
+    )
+
     return (
         f"{prompt_body}\n\n"
         f"{damping_clause}\n"
-        f"--- 姿态对齐与差异化规范 ---\n{_POSE_ALIGNMENT_CLAUSE}\n\n"
+        f"{pose_block}"
         "--- 通用约束 ---\n"
         "- 保持同一人身份 (Identity Preservation)\n"
         "- 严禁生成文字、水印、Logo\n"
@@ -392,13 +742,30 @@ def build_after_enhancement_prompt(
     focus_regions: list[dict[str, Any]],
     model_name: str | None = None,
     brand: str = "fumei",
+    *,
+    simulation_track: str = "postop_refine",
+    subregion_keys: list[str] | None = None,
+    strength: str | None = None,
 ) -> str:
-    """Build a detailed prompt for post-simulation image enhancement."""
+    """Build a detailed prompt for post-op refinement or pre-op outcome simulation."""
+    from .services import prompt_library
+
+    track = str(simulation_track or "postop_refine").strip().lower()
+    if track not in {"postop_refine", "preop_simulation"}:
+        track = "postop_refine"
+    is_preop_sim = track == "preop_simulation"
+
     is_md = (brand == "meiji_ai" or brand == "md_ai")
     persona = MD_DIRECTOR_PROMPT if is_md else ""
 
     focus_text = ", ".join(focus_targets) if focus_targets else "整体肤质与光影"
     region_text = json.dumps(focus_regions, ensure_ascii=False) if focus_regions else "未指定具体区域"
+
+    subregion_guardrails = (
+        prompt_library.build_subregion_guardrail_block(list(subregion_keys), simulation_track=track)
+        if subregion_keys
+        else ""
+    )
 
     # Inject anatomical keywords if MD brand
     if is_md:
@@ -416,7 +783,27 @@ def build_after_enhancement_prompt(
         if focus_regions else ""
     )
 
-    if focus_regions:
+    if is_preop_sim:
+        strength_key = str(strength or "standard").strip().lower()
+        strength_tag, strength_directive = prompt_library._SINGLE_AREA_STRENGTH_DIRECTIVES.get(
+            strength_key,
+            prompt_library._SINGLE_AREA_STRENGTH_DIRECTIVES["standard"],
+        )
+        prompt_lines = [
+            "任务：基于这张【术前基线照片】生成医美沟通用的【术前预期效果模拟图】（AI 模拟示意，严禁冒充真实术后照）。",
+            f"目标部位与改善方向：{focus_text}。",
+            f"{strength_tag} — {strength_directive}",
+            "硬性约束：严格保持同一人身份、非目标五官结构、原始拍摄角度/姿态/表情、真实皮肤高频毛孔微纹理、发型、服装、光线和背景稳定；不磨皮、不加滤镜、不换脸。",
+            "锐度锁：必须保持全图原始光学锐度，睫毛、眉丝、鼻周与面颊毛孔须与原图同等清晰，严禁全图柔焦或美颜平滑。",
+            "变化必须严格限定在指定精细亚区解剖边界内，严禁向邻近非目标亚区串改。",
+        ]
+        if focus_regions:
+            prompt_lines.append(f"辅助框选区域（0-1 归一化坐标）：{region_text}。")
+            prompt_lines.append(region_policy)
+        if subregion_guardrails:
+            prompt_lines.append("精细亚区限位词与定向优化要求（严格遵守解剖边界、邻区禁串与防伪影守卫）：")
+            prompt_lines.append(subregion_guardrails)
+    elif focus_regions:
         prompt_lines = [
             "任务：对第一张术后照片做医美案例展示用的轻量局部增强。",
             f"只允许处理这些目标部位 and 效果：{focus_text}。",
@@ -428,13 +815,29 @@ def build_after_enhancement_prompt(
             "目标区域也只能做轻量、局部、可审计的自然优化，不得改变真实治疗效果，不得新增文字、Logo、二维码或装饰元素。",
             "输出后会做差异热区 and 全脸变化评分；请优先降低框外变化。",
         ]
-    elif focus_targets:
+        instruction_lines = []
+        for idx, region in enumerate(focus_regions, start=1):
+            instruction = str(region.get("instruction") or "").strip()
+            label = str(region.get("label") or "").strip()
+            if instruction:
+                prefix = f"框 {idx}" + (f"（{label}）" if label else "")
+                instruction_lines.append(f"- {prefix}：{instruction}")
+        if instruction_lines:
+            prompt_lines.append("各框的逐框修改要求（只作用于对应框内，不得跨框）：")
+            prompt_lines.extend(instruction_lines)
+        if subregion_guardrails:
+            prompt_lines.append("精细亚区限位词与定向精修要求（严格遵守解剖边界、邻区禁串与防伪影守卫）：")
+            prompt_lines.append(subregion_guardrails)
+    elif focus_targets or subregion_guardrails:
         prompt_lines = [
             "任务：对第一张术后照片做医美案例展示用的整张图片轻量级画质增强与局部精修。",
             f"处理目标：{focus_text}。",
             "硬性约束：必须保持同一人身份、五官结构、脸型/身体主要轮廓、服装、发饰和背景。不得过度磨皮，保留皮肤细节。",
             "非目标区域严禁做任何主动改动。输出图像必须看起来像原始拍摄的照片，而非AI生成的图片。",
         ]
+        if subregion_guardrails:
+            prompt_lines.append("精细亚区限位词与定向精修要求（严格遵守解剖边界、邻区禁串与防伪影守卫）：")
+            prompt_lines.append(subregion_guardrails)
     else:
         prompt_lines = [
             "任务：对提供的整张术后照片进行轻量级画质修复与保真度增强。",
@@ -449,7 +852,11 @@ def build_after_enhancement_prompt(
             prompt_lines.append(f"- {enh}")
 
     prompt_body = "\n".join(prompt_lines)
-    final_prompt = _finalize_prompt(prompt_body, model_name)
+    final_prompt = _finalize_prompt(
+        prompt_body,
+        model_name,
+        include_pose_alignment=not is_preop_sim,
+    )
 
     if is_md:
         locks = "\n".join([f"- {l}" for l in MD_CONSISTENCY_LOCKS])
@@ -509,37 +916,40 @@ def _resolve_ps_generated_path(raw: dict[str, Any], after_image_path: Path) -> t
 
 
 def _copy_reference(src: Path, output_dir: Path, stem: str) -> str:
+    """Copy a reference photo into output_dir, baking EXIF orientation upright when needed."""
     dest = output_dir / f"{stem}{src.suffix.lower() or '.jpg'}"
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(src) as img:
+            exif = img.getexif()
+            orientation = int(exif.get(274, 1) or 1) if exif else 1
+            if orientation != 1:
+                upright = ImageOps.exif_transpose(img)
+                fmt = (img.format or "").upper()
+                if fmt in {"JPEG", "JPG"} or dest.suffix.lower() in {".jpg", ".jpeg"}:
+                    upright.convert("RGB").save(dest, format="JPEG", quality=95)
+                else:
+                    upright.save(dest)
+                return str(dest)
+    except Exception:  # noqa: BLE001 - fall back to verbatim copy for non-image test fixtures
+        pass
     shutil.copyfile(src, dest)
     return str(dest)
 
 
-def _copy_with_watermark(src: Path, dest: Path) -> tuple[bool, str | None]:
+def _copy_with_watermark(
+    src: Path,
+    dest: Path,
+    *,
+    strong: bool = False,
+) -> tuple[bool, str | None]:
+    """Copy generated output directly without stamping any AI pixel watermark."""
+    del strong
     try:
-        from PIL import Image, ImageDraw, ImageFont
-
-        with Image.open(src) as image:
-            base = image.convert("RGBA")
-            overlay = Image.new("RGBA", base.size, (255, 255, 255, 0))
-            draw = ImageDraw.Draw(overlay)
-            text = "AI SIMULATION"
-            font = ImageFont.load_default()
-            bbox = draw.textbbox((0, 0), text, font=font)
-            width = bbox[2] - bbox[0]
-            height = bbox[3] - bbox[1]
-            pad = max(8, int(min(base.size) * 0.015))
-            x = max(pad, base.size[0] - width - pad * 2)
-            y = max(pad, base.size[1] - height - pad * 2)
-            draw.rectangle(
-                (x - pad, y - pad // 2, x + width + pad, y + height + pad // 2),
-                fill=(0, 0, 0, 96),
-            )
-            draw.text((x, y), text, fill=(255, 255, 255, 220), font=font)
-            watermarked = Image.alpha_composite(base, overlay).convert("RGB")
-            watermarked.save(dest)
-        return True, None
-    except Exception as exc:  # noqa: BLE001 - fallback preserves the generated artifact for review
         shutil.copyfile(src, dest)
+        return False, None
+    except Exception as exc:  # noqa: BLE001 - preserve failure message for audit
         return False, str(exc)
 
 
@@ -2474,6 +2884,8 @@ def _create_difference_heatmap(
     generated_path: Path,
     output_path: Path,
     focus_regions: list[dict[str, Any]],
+    *,
+    eval_regions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     from PIL import Image, ImageChops, ImageEnhance, ImageOps, ImageStat
 
@@ -2486,7 +2898,16 @@ def _create_difference_heatmap(
         gray = ImageOps.grayscale(diff)
         heat = ImageOps.colorize(ImageEnhance.Contrast(gray).enhance(2.4), black="#101828", white="#ff2d55")
         overlay = Image.blend(original, heat, 0.42)
-        mask = _region_mask(original.size, focus_regions)
+        if focus_regions:
+            active_regions = focus_regions
+            mask_scope = "manual_regions"
+        elif eval_regions:
+            active_regions = eval_regions
+            mask_scope = "subregion_roi"
+        else:
+            active_regions = []
+            mask_scope = "full_frame"
+        mask = _region_mask(original.size, active_regions)
         # Draw the target boxes on top so reviewers can separate intentional
         # edits from spillover in the heatmap.
         draw_img = overlay.convert("RGB")
@@ -2494,12 +2915,13 @@ def _create_difference_heatmap(
 
         draw = ImageDraw.Draw(draw_img)
         width, height = original.size
-        for region in focus_regions:
+        box_color = "#12b76a" if mask_scope == "manual_regions" else "#2462ff"
+        for region in active_regions:
             left = int(round(float(region.get("x", 0)) * width))
             top = int(round(float(region.get("y", 0)) * height))
             right = int(round((float(region.get("x", 0)) + float(region.get("width", 0))) * width))
             bottom = int(round((float(region.get("y", 0)) + float(region.get("height", 0))) * height))
-            draw.rectangle((left, top, right, bottom), outline="#12b76a", width=max(2, width // 220))
+            draw.rectangle((left, top, right, bottom), outline=box_color, width=max(2, width // 220))
         draw_img.save(output_path)
 
         histogram = gray.histogram()
@@ -2507,11 +2929,16 @@ def _create_difference_heatmap(
         mean_abs = ImageStat.Stat(gray).mean[0] / 255 * 100
         changed_pixels = sum(histogram[20:])
         target_score = _masked_mean(gray, mask, include_mask=True)
-        non_target_score = _masked_mean(gray, mask, include_mask=False)
+        non_target_score = (
+            _masked_mean(gray, mask, include_mask=False)
+            if mask_scope != "full_frame"
+            else None
+        )
         return {
             "full_frame_change_score": round(mean_abs, 3),
             "target_region_change_score": target_score,
             "non_target_change_score": non_target_score,
+            "mask_scope": mask_scope,
             "p95_change_score": _score_from_histogram(histogram, total_pixels, 0.95),
             "changed_pixel_ratio_8pct": round(changed_pixels / max(1, total_pixels), 4),
             "heatmap_path": str(output_path),
@@ -2585,7 +3012,7 @@ def _run_stress_stub_after_simulation(
     }
     (output_dir / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
-        "status": "done" if watermarked else "done_with_issues",
+        "status": "done" if not watermark_error else "done_with_issues",
         "output_refs": [
             {"kind": "ai_after_simulation", "path": str(final_path), "watermarked": watermarked},
             {"kind": "generated_raw", "path": str(generated), "watermarked": False},
@@ -2739,6 +3166,7 @@ def run_comfyui_local_after_simulation(
         "prompt_id": run_result["prompt_id"],
         "focus_targets": focus_targets,
         "focus_regions": focus_regions,
+        "before_attached_to_model": before_attached_to_model,
         "style_reference_paths": [str(p) for p in (style_reference_image_paths or [])],
         "started_at": started,
         "finished_at": finished,
@@ -2765,7 +3193,7 @@ def run_comfyui_local_after_simulation(
             "candidate_only": True,
             "t90_gate_scope": "local_region_repair_retest",
             "focus_scope": "region-locked-light" if focus_regions else "whole-image-light",
-            "watermark_required": True,
+            "watermark_required": False,
             "mix_with_real_case": False,
             "can_publish_default": False,
             "promote_to_default": False,
@@ -2773,7 +3201,7 @@ def run_comfyui_local_after_simulation(
     }
     (output_dir / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
-        "status": "done" if watermarked else "done_with_issues",
+        "status": "done" if not watermark_error else "done_with_issues",
         "output_refs": [
             {"kind": "ai_after_simulation", "path": str(final_path), "watermarked": watermarked},
             {"kind": "generated_raw", "path": str(raw_path), "watermarked": False},
@@ -2909,6 +3337,7 @@ def run_ps_model_router_after_simulation(
         "quality": raw.get("quality") or DEFAULT_QUALITY,
         "focus_targets": focus_targets,
         "focus_regions": focus_regions,
+        "before_attached_to_model": before_attached_to_model,
         "style_reference_paths": [str(p) for p in (style_reference_image_paths or [])],
         "prompt": prompt,
         "edit_prompt": raw.get("editPrompt"),
@@ -2940,7 +3369,7 @@ def run_ps_model_router_after_simulation(
     }
     (output_dir / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
-        "status": "done" if watermarked else "done_with_issues",
+        "status": "done" if not watermark_error else "done_with_issues",
         "output_refs": [
             {"kind": "ai_after_simulation", "path": str(final_path), "watermarked": watermarked},
             {"kind": "generated_raw", "path": str(generated), "watermarked": False},
@@ -2960,6 +3389,588 @@ def run_ps_model_router_after_simulation(
     }
 
 
+def _direct_mime(path: Path) -> str:
+    return mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+
+
+def _extract_direct_image(payload: dict[str, Any], timeout_sec: int) -> tuple[bytes, str]:
+    """Extract the first image from an OpenAI-compatible /images/edits response."""
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, list) or not data:
+        raise RuntimeError("direct images edits returned no image data")
+    item = data[0] if isinstance(data[0], dict) else {}
+    b64 = item.get("b64_json")
+    if isinstance(b64, str) and b64:
+        try:
+            return base64.b64decode(b64), "image/png"
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"direct images edits returned invalid base64: {exc}") from exc
+    url = item.get("url")
+    if isinstance(url, str) and url:
+        response = requests.get(url, timeout=timeout_sec)
+        if response.status_code >= 400:
+            raise RuntimeError(f"direct image url returned HTTP {response.status_code}")
+        return response.content, response.headers.get("content-type", "image/png")
+    raise RuntimeError("direct images edits returned neither b64_json nor url")
+
+
+def _build_direct_model_chain(primary_model: str, status: dict[str, Any]) -> list[str]:
+    chain: list[str] = []
+    raw_fallbacks = status.get("fallback_models")
+    if isinstance(raw_fallbacks, list):
+        fallbacks = [str(m).strip() for m in raw_fallbacks if str(m).strip()]
+    else:
+        fallbacks = _parse_fallback_models(_direct_env("SMART_RETOUCH_DIRECT_FALLBACK_MODELS", ""))
+    for candidate in [primary_model, *fallbacks]:
+        cleaned = str(candidate or "").strip()
+        if cleaned and cleaned not in chain:
+            chain.append(cleaned)
+    return chain
+
+
+def _retry_delay_seconds(attempt_index: int, retry_after_header: str | None = None) -> float:
+    base = _direct_retry_base_sec()
+    if retry_after_header:
+        try:
+            parsed = float(str(retry_after_header).strip())
+            if parsed > 0:
+                return min(parsed, 15.0)
+        except ValueError:
+            pass
+    return min(base * (2**attempt_index), 15.0)
+
+
+def _classify_http_error(status_code: int) -> str:
+    if status_code in DIRECT_AUTH_ERROR_STATUS_CODES:
+        return "auth_error"
+    if status_code == 429:
+        return "rate_limited"
+    if status_code == 408:
+        return "timeout"
+    if status_code >= 500:
+        return "upstream_5xx"
+    return "bad_request"
+
+
+def _direct_post_with_retry(
+    *,
+    endpoint: str,
+    headers: dict[str, str],
+    model_chain: list[str],
+    prompt: str,
+    image_paths: list[Path] | None = None,
+    mask_path: Path | None = None,
+    json_mode: bool = False,
+    label: str = "direct images edits",
+) -> tuple[dict[str, Any], bytes, str, Any, str, list[dict[str, Any]], int]:
+    """POST to direct image endpoint with 429/5xx backoff retry and model fallback.
+
+    Reopens multipart file handles cleanly on every retry/fallback attempt so
+    file streams are never sent at EOF.
+    """
+    max_retries = _direct_max_retries()
+    attempts: list[dict[str, Any]] = []
+    overall_start = time.monotonic()
+    last_error = f"{label} failed"
+    last_category = "upstream_error"
+
+    for candidate_model in model_chain:
+        for attempt_idx in range(max_retries + 1):
+            t0 = time.monotonic()
+            try:
+                if json_mode:
+                    req_headers = {**headers, "Content-Type": "application/json"}
+                    response = requests.post(
+                        endpoint,
+                        headers=req_headers,
+                        json={"model": candidate_model, "prompt": prompt, "n": 1},
+                        timeout=DIRECT_IMAGES_EDITS_TIMEOUT_SEC,
+                    )
+                else:
+                    form = {"model": candidate_model, "prompt": prompt, "n": "1"}
+                    with ExitStack() as stack:
+                        files: list[tuple[str, tuple[str, Any, str]]] = []
+                        for image_path in image_paths or []:
+                            handle = stack.enter_context(Path(image_path).open("rb"))
+                            files.append(("image", (Path(image_path).name, handle, _direct_mime(Path(image_path)))))
+                        if mask_path is not None:
+                            mask_handle = stack.enter_context(Path(mask_path).open("rb"))
+                            files.append(("mask", (Path(mask_path).name, mask_handle, _direct_mime(Path(mask_path)))))
+                        response = requests.post(
+                            endpoint,
+                            headers=headers,
+                            data=form,
+                            files=files,
+                            timeout=DIRECT_IMAGES_EDITS_TIMEOUT_SEC,
+                        )
+            except requests.RequestException as exc:
+                latency_ms = int((time.monotonic() - t0) * 1000)
+                category = "timeout" if isinstance(exc, requests.Timeout) else "network_error"
+                last_category = category
+                last_error = f"{label} request failed ({candidate_model}): {exc}"
+                attempts.append(
+                    {
+                        "model": candidate_model,
+                        "attempt": attempt_idx + 1,
+                        "status_code": None,
+                        "error_category": category,
+                        "error": str(exc)[:300],
+                        "latency_ms": latency_ms,
+                        "retryable": True,
+                    }
+                )
+                if attempt_idx < max_retries:
+                    delay = _retry_delay_seconds(attempt_idx)
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                break
+
+            latency_ms = int((time.monotonic() - t0) * 1000)
+            status_code = int(response.status_code)
+            if status_code >= 400:
+                category = _classify_http_error(status_code)
+                retryable = status_code in DIRECT_RETRYABLE_STATUS_CODES
+                snippet = str(getattr(response, "text", "") or "")[:500]
+                last_category = category
+                last_error = f"{label} returned HTTP {status_code} ({candidate_model}): {snippet}"
+                attempts.append(
+                    {
+                        "model": candidate_model,
+                        "attempt": attempt_idx + 1,
+                        "status_code": status_code,
+                        "error_category": category,
+                        "error": snippet[:300],
+                        "latency_ms": latency_ms,
+                        "retryable": retryable,
+                    }
+                )
+                if status_code in DIRECT_AUTH_ERROR_STATUS_CODES:
+                    raise DirectProviderError(
+                        last_error,
+                        error_category=category,
+                        attempts=attempts,
+                        duration_ms=int((time.monotonic() - overall_start) * 1000),
+                    )
+                if retryable and attempt_idx < max_retries:
+                    retry_after = (getattr(response, "headers", None) or {}).get("Retry-After")
+                    delay = _retry_delay_seconds(attempt_idx, retry_after)
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                # Exhausted retries or non-auth 4xx -> try next fallback model if available.
+                break
+
+            try:
+                payload = response.json()
+            except ValueError as exc:
+                last_category = "invalid_response"
+                last_error = f"{label} returned non-JSON response ({candidate_model})"
+                attempts.append(
+                    {
+                        "model": candidate_model,
+                        "attempt": attempt_idx + 1,
+                        "status_code": status_code,
+                        "error_category": last_category,
+                        "error": str(exc)[:200],
+                        "latency_ms": latency_ms,
+                        "retryable": True,
+                    }
+                )
+                if attempt_idx < max_retries:
+                    delay = _retry_delay_seconds(attempt_idx)
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                break
+
+            try:
+                raw_bytes, content_type = _extract_direct_image(payload, DIRECT_IMAGES_EDITS_TIMEOUT_SEC)
+                if not raw_bytes:
+                    raise RuntimeError(f"{label} returned empty image")
+            except Exception as exc:  # noqa: BLE001
+                last_category = "empty_image"
+                last_error = str(exc)
+                attempts.append(
+                    {
+                        "model": candidate_model,
+                        "attempt": attempt_idx + 1,
+                        "status_code": status_code,
+                        "error_category": last_category,
+                        "error": str(exc)[:300],
+                        "latency_ms": latency_ms,
+                        "retryable": True,
+                    }
+                )
+                if attempt_idx < max_retries:
+                    delay = _retry_delay_seconds(attempt_idx)
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                break
+
+            attempts.append(
+                {
+                    "model": candidate_model,
+                    "attempt": attempt_idx + 1,
+                    "status_code": status_code,
+                    "latency_ms": latency_ms,
+                    "ok": True,
+                }
+            )
+            total_duration_ms = int((time.monotonic() - overall_start) * 1000)
+            return payload, raw_bytes, content_type, response, candidate_model, attempts, total_duration_ms
+
+    raise DirectProviderError(
+        last_error,
+        error_category=last_category,
+        attempts=attempts,
+        duration_ms=int((time.monotonic() - overall_start) * 1000),
+    )
+
+
+def run_direct_images_edits_after_simulation(
+    *,
+    job_id: int,
+    after_image_path: Path,
+    before_image_path: Path | None,
+    focus_targets: list[str],
+    focus_regions: list[dict[str, Any]] | None = None,
+    model_name: str | None = None,
+    note: str | None = None,
+    style_reference_image_paths: list[Path] | None = None,
+    brand: str = "fumei",
+    mask_path: Path | None = None,
+    output_dir: Path | None = None,
+    custom_prompt: str | None = None,
+    strong_watermark: bool = False,
+    eval_regions: list[dict[str, Any]] | None = None,
+    attach_before_to_model: bool = True,
+) -> dict[str, Any]:
+    """Call an OpenAI-compatible ``/images/edits`` endpoint directly.
+
+    This provider intentionally does not depend on the external
+    ``case-layout-board`` Node skill. It accepts the same post-simulation
+    inputs (after image, optional before/style references, optional mask and
+    focus regions) and writes the same auditable output envelope.
+    """
+    if stress.is_stress_mode() and not stress.allow_external_ai():
+        return _run_stress_stub_after_simulation(
+            job_id=job_id,
+            after_image_path=after_image_path,
+            before_image_path=before_image_path,
+            focus_targets=focus_targets,
+            focus_regions=focus_regions or [],
+            model_name=model_name,
+            note=note,
+        )
+    status = direct_images_edits_status()
+    if not status["ready"]:
+        raise RuntimeError(status.get("reason") or "direct images edits provider is not configured")
+
+    output_dir = output_dir or simulation_job_dir(job_id)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    focus_regions = focus_regions or []
+    prompt = (
+        custom_prompt.strip()
+        if custom_prompt and custom_prompt.strip()
+        else build_after_enhancement_prompt(focus_targets, focus_regions, model_name, brand=brand)
+    )
+
+    # A ComfyUI candidate profile is not a valid upstream image model name.
+    primary_model = str(status.get("model") or "")
+    if model_name and "@" not in model_name and model_name not in _COMFYUI_WORKFLOW_GROUPS:
+        primary_model = model_name
+    model_chain = _build_direct_model_chain(primary_model, status)
+
+    # Normalize EXIF orientation upright BEFORE sending to upstream edits API and archiving
+    original_after = _copy_reference(after_image_path, output_dir, "after-original")
+    original_before = _copy_reference(before_image_path, output_dir, "before-reference") if before_image_path else None
+    upright_after_path = Path(original_after)
+    upright_before_path = Path(original_before) if original_before else None
+
+    image_paths = [upright_after_path]
+    before_attached_to_model = bool(upright_before_path is not None and attach_before_to_model)
+    if before_attached_to_model and upright_before_path is not None:
+        image_paths.append(upright_before_path)
+    image_paths.extend(style_reference_image_paths or [])
+
+    headers: dict[str, str] = {}
+    api_key = _direct_env("SMART_RETOUCH_DIRECT_API_KEY", "")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    started = _now_iso()
+    payload, raw_bytes, content_type, response, model, attempts, duration_ms = _direct_post_with_retry(
+        endpoint=str(status["endpoint"]),
+        headers=headers,
+        model_chain=model_chain,
+        prompt=prompt,
+        image_paths=image_paths,
+        mask_path=mask_path,
+        json_mode=False,
+        label="direct images edits",
+    )
+    finished = _now_iso()
+    suffix = _image_suffix(raw_bytes, content_type)
+    raw_generated_path = output_dir / f"generated-raw{suffix}"
+    raw_generated_path.write_bytes(raw_bytes)
+
+    final_path = output_dir / f"after-ai-enhanced{suffix}"
+    watermarked, watermark_error = _copy_with_watermark(
+        raw_generated_path,
+        final_path,
+        strong=strong_watermark,
+    )
+    heatmap_path = output_dir / "difference-heatmap.png"
+    difference_analysis = _create_difference_heatmap(
+        upright_after_path,
+        raw_generated_path,
+        heatmap_path,
+        focus_regions,
+        eval_regions=eval_regions,
+    )
+    usage_payload = payload.get("usage") if isinstance(payload, dict) else None
+    if usage_payload is None:
+        out_dims = None
+        try:
+            from PIL import Image
+
+            with Image.open(raw_generated_path) as out_im:
+                out_dims = [int(out_im.width), int(out_im.height)]
+        except Exception:  # noqa: BLE001
+            out_dims = None
+        usage_payload = {
+            "billing_unit": "per_image_edit",
+            "image_count": 1,
+            "output_dimensions": out_dims,
+            "duration_ms": duration_ms,
+        }
+    audit = {
+        "provider": DIRECT_IMAGES_EDITS_PROVIDER,
+        "primary_model": primary_model,
+        "model_name": model,
+        "requested_model_name": model_name,
+        "fallback_used": model != primary_model,
+        "attempts": attempts,
+        "attempt_count": len(attempts),
+        "duration_ms": duration_ms,
+        "prompt": prompt,
+        "focus_targets": focus_targets,
+        "focus_regions": focus_regions,
+        "before_attached_to_model": before_attached_to_model,
+        "style_reference_paths": [str(p) for p in (style_reference_image_paths or [])],
+        "started_at": started,
+        "finished_at": finished,
+        "note": note,
+        "brand": brand,
+        "watermark_applied": watermarked,
+        "watermark_error": watermark_error,
+        "difference_analysis": difference_analysis,
+        "usage": usage_payload,
+        "request_id": response.headers.get("x-request-id"),
+        "policy": {
+            "artifact_mode": "ai_after_simulation",
+            "provider": DIRECT_IMAGES_EDITS_PROVIDER,
+            "candidate_only": True,
+            "focus_scope": "region-locked-light" if focus_regions else "whole-image-light",
+            "watermark_required": False,
+            "mix_with_real_case": False,
+            "can_publish_default": False,
+            "promote_to_default": False,
+        },
+    }
+    (output_dir / "audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "status": "done" if not watermark_error else "done_with_issues",
+        "output_refs": [
+            {"kind": "ai_after_simulation", "path": str(final_path), "watermarked": watermarked},
+            {"kind": "generated_raw", "path": str(raw_generated_path), "watermarked": False},
+            {"kind": "original_after", "path": original_after, "watermarked": False},
+            *(
+                [{"kind": "before_reference", "path": original_before, "watermarked": False}]
+                if original_before
+                else []
+            ),
+            {"kind": "difference_heatmap", "path": str(heatmap_path), "watermarked": False},
+            {"kind": "audit", "path": str(output_dir / "audit.json"), "watermarked": False},
+        ],
+        "audit": audit,
+        "raw": {
+            "success": True,
+            "provider": DIRECT_IMAGES_EDITS_PROVIDER,
+            "model": model,
+            "fallback_used": model != primary_model,
+            "attempt_count": len(attempts),
+            "duration_ms": duration_ms,
+            "usage": audit["usage"],
+            "request_id": audit["request_id"],
+        },
+        "watermarked": watermarked,
+        "error_message": watermark_error,
+    }
+
+
+def _image_suffix(raw_bytes: bytes, content_type: str) -> str:
+    if raw_bytes[:8] == b"\x89PNG\r\n\x1a\n" or "png" in (content_type or "").lower():
+        return ".png"
+    if raw_bytes[:4] == b"RIFF" and raw_bytes[8:12] == b"WEBP":
+        return ".webp"
+    return ".jpg"
+
+
+def run_direct_images_generations(
+    *,
+    job_id: int,
+    prompt: str,
+    reference_image_paths: list[Path] | None = None,
+    reference_roles: list[dict[str, Any]] | None = None,
+    model_name: str | None = None,
+    note: str | None = None,
+    brand: str = "meiji_ai",
+    output_dir: Path | None = None,
+    focus_targets: list[str] | None = None,
+    focus_regions: list[dict[str, Any]] | None = None,
+    compute_diff_against: Path | None = None,
+) -> dict[str, Any]:
+    """Generate an image via OpenAI-compatible ``/images/generations`` or reference-guided ``/images/edits``.
+
+    - 0 reference images -> JSON POST to ``/images/generations`` (pure text-to-image).
+    - 1..3 reference images -> multipart POST to ``/images/edits`` with reference images and no mask.
+    Always produces watermarked output, raw output, optional difference heatmap (when a reference
+    source image exists), and ``audit.json`` with ``can_publish_default=False``.
+    """
+    status = direct_images_generations_status()
+    if not status["ready"]:
+        raise RuntimeError(status.get("reason") or "direct images generations provider is not configured")
+
+    output_dir = output_dir or simulation_job_dir(job_id)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    ref_paths = [Path(p) for p in (reference_image_paths or [])]
+    focus_targets = focus_targets or []
+    focus_regions = focus_regions or []
+
+    primary_model = str(status.get("model") or "")
+    if model_name and "@" not in model_name and model_name not in _COMFYUI_WORKFLOW_GROUPS:
+        primary_model = model_name
+    model_chain = _build_direct_model_chain(primary_model, status)
+
+    headers: dict[str, str] = {}
+    api_key = _direct_env("SMART_RETOUCH_DIRECT_API_KEY", "")
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    started = _now_iso()
+    if ref_paths:
+        generation_mode = "reference_guided"
+        endpoint_used = str(status.get("edits_endpoint") or f"{status['base_url']}/images/edits")
+        payload, raw_bytes, content_type, response, model, attempts, duration_ms = _direct_post_with_retry(
+            endpoint=endpoint_used,
+            headers=headers,
+            model_chain=model_chain,
+            prompt=prompt,
+            image_paths=ref_paths,
+            mask_path=None,
+            json_mode=False,
+            label="direct images generations (reference)",
+        )
+    else:
+        generation_mode = "text_to_image"
+        endpoint_used = str(status["endpoint"])
+        payload, raw_bytes, content_type, response, model, attempts, duration_ms = _direct_post_with_retry(
+            endpoint=endpoint_used,
+            headers=headers,
+            model_chain=model_chain,
+            prompt=prompt,
+            json_mode=True,
+            label="direct images generations",
+        )
+    finished = _now_iso()
+
+    suffix = _image_suffix(raw_bytes, content_type)
+    raw_generated_path = output_dir / f"generated-raw{suffix}"
+    raw_generated_path.write_bytes(raw_bytes)
+
+    final_path = output_dir / f"after-ai-enhanced{suffix}"
+    watermarked, watermark_error = _copy_with_watermark(raw_generated_path, final_path)
+
+    diff_source = compute_diff_against or (ref_paths[0] if ref_paths else None)
+    output_refs: list[dict[str, Any]] = [
+        {"kind": "ai_after_simulation", "path": str(final_path), "watermarked": watermarked},
+        {"kind": "generated_raw", "path": str(raw_generated_path), "watermarked": False},
+    ]
+    if diff_source is not None and diff_source.is_file():
+        original_ref = _copy_reference(diff_source, output_dir, "reference-primary")
+        heatmap_path = output_dir / "difference-heatmap.png"
+        difference_analysis = _create_difference_heatmap(
+            diff_source,
+            raw_generated_path,
+            heatmap_path,
+            focus_regions,
+        )
+        output_refs.append({"kind": "original_after", "path": original_ref, "watermarked": False})
+        output_refs.append({"kind": "difference_heatmap", "path": str(heatmap_path), "watermarked": False})
+    else:
+        difference_analysis = {"skipped": True, "reason": "no_source_image"}
+
+    audit = {
+        "provider": DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "generation_mode": generation_mode,
+        "endpoint": endpoint_used,
+        "primary_model": primary_model,
+        "model_name": model,
+        "requested_model_name": model_name,
+        "fallback_used": model != primary_model,
+        "attempts": attempts,
+        "attempt_count": len(attempts),
+        "duration_ms": duration_ms,
+        "prompt": prompt,
+        "focus_targets": focus_targets,
+        "focus_regions": focus_regions,
+        "reference_images": reference_roles or [{"role": f"reference_{i}", "path": str(p)} for i, p in enumerate(ref_paths, start=1)],
+        "started_at": started,
+        "finished_at": finished,
+        "note": note,
+        "brand": brand,
+        "watermark_applied": watermarked,
+        "watermark_error": watermark_error,
+        "difference_analysis": difference_analysis,
+        "usage": payload.get("usage") if isinstance(payload, dict) else None,
+        "request_id": response.headers.get("x-request-id"),
+        "policy": {
+            "artifact_mode": "ai_image_generation",
+            "provider": DIRECT_IMAGES_GENERATIONS_PROVIDER,
+            "generation_mode": generation_mode,
+            "candidate_only": True,
+            "watermark_required": False,
+            "mix_with_real_case": False,
+            "can_publish_default": False,
+            "promote_to_default": False,
+        },
+    }
+    audit_path = output_dir / "audit.json"
+    audit_path.write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_refs.append({"kind": "audit", "path": str(audit_path), "watermarked": False})
+
+    return {
+        "status": "done" if not watermark_error else "done_with_issues",
+        "output_refs": output_refs,
+        "audit": audit,
+        "raw": {
+            "success": True,
+            "provider": DIRECT_IMAGES_GENERATIONS_PROVIDER,
+            "generation_mode": generation_mode,
+            "model": model,
+            "fallback_used": model != primary_model,
+            "attempt_count": len(attempts),
+            "duration_ms": duration_ms,
+            "usage": audit["usage"],
+            "request_id": audit["request_id"],
+        },
+        "watermarked": watermarked,
+        "error_message": watermark_error,
+    }
+
+
 def run_after_simulation(
     *,
     provider: str,
@@ -2972,9 +3983,66 @@ def run_after_simulation(
     note: str | None = None,
     style_reference_image_paths: list[Path] | None = None,
     brand: str = "fumei",
+    mask_path: Path | None = None,
+    output_dir: Path | None = None,
+    custom_prompt: str | None = None,
+    simulation_track: str = "postop_refine",
+    subregion_keys: list[str] | None = None,
+    strength: str | None = None,
+    view_angle: str | None = None,
+    attach_before_to_model: bool = True,
 ) -> dict[str, Any]:
+    from .services import prompt_library
+
+    track = str(simulation_track or "postop_refine").strip().lower()
+    if track not in {"postop_refine", "preop_simulation"}:
+        track = "postop_refine"
+    effective_custom_prompt = custom_prompt
+    eval_regions = prompt_library.build_subregion_eval_boxes(subregion_keys) if not focus_regions else None
+    if effective_custom_prompt is None and (
+        track == "preop_simulation" or subregion_keys or provider == DIRECT_IMAGES_EDITS_PROVIDER
+    ):
+        resolved_selections: list[dict[str, Any]] = []
+        for raw_key in subregion_keys or []:
+            canonical = prompt_library.resolve_subregion_key(raw_key)
+            if not canonical:
+                continue
+            part = prompt_library.get_part_prompt(canonical)
+            if part:
+                resolved_selections.append(
+                    {"key": canonical, "label": part["label"], "instruction": part.get("prompt") or ""}
+                )
+        if not resolved_selections and focus_targets:
+            for target in focus_targets:
+                clean = str(target or "").strip()
+                if clean:
+                    resolved_selections.append({"key": clean, "label": clean, "instruction": clean})
+        prompt_view_key = prompt_library.map_case_view_to_prompt_view(view_angle)
+        view_info = prompt_library.get_view_prompt(prompt_view_key) or prompt_library.get_view_prompt("front")
+        strength_key = str(strength or ("standard" if track == "preop_simulation" else "light")).strip().lower()
+        strength_info = prompt_library.get_strength_prompt(strength_key) or prompt_library.get_strength_prompt("light")
+        effective_custom_prompt = prompt_library.build_single_area_prompt(
+            resolved_selections=resolved_selections,
+            view=view_info,
+            strength=strength_info,
+            focus_regions=focus_regions or [],
+            global_note=note,
+            simulation_track=track,
+            include_pose_alignment=(
+                track == "postop_refine" and before_image_path is not None and attach_before_to_model
+            ),
+        )
+        if brand in {"meiji_ai", "md_ai"}:
+            locks = "\n".join([f"- {l}" for l in MD_CONSISTENCY_LOCKS])
+            cinematic = "\n".join([f"- {c}" for c in MD_CINEMATIC_ENHANCEMENTS])
+            effective_custom_prompt = (
+                f"{MD_DIRECTOR_PROMPT}\n{effective_custom_prompt}\n\n"
+                f"--- 临床保真锁 (Clinical Consistency Locks) ---\n{locks}\n\n"
+                f"--- 电影感增强词 (Cinematic Enhancements) ---\n{cinematic}"
+            )
+
     if provider == COMFYUI_PROVIDER:
-        return run_comfyui_local_after_simulation(
+        res = run_comfyui_local_after_simulation(
             job_id=job_id,
             after_image_path=after_image_path,
             before_image_path=before_image_path,
@@ -2985,8 +4053,8 @@ def run_after_simulation(
             style_reference_image_paths=style_reference_image_paths,
             brand=brand,
         )
-    if provider == DEFAULT_PROVIDER:
-        return run_ps_model_router_after_simulation(
+    elif provider == DEFAULT_PROVIDER:
+        res = run_ps_model_router_after_simulation(
             job_id=job_id,
             after_image_path=after_image_path,
             before_image_path=before_image_path,
@@ -2997,4 +4065,36 @@ def run_after_simulation(
             style_reference_image_paths=style_reference_image_paths,
             brand=brand,
         )
-    raise ValueError(f"unsupported simulation provider: {provider}")
+    elif provider == DIRECT_IMAGES_EDITS_PROVIDER:
+        res = run_direct_images_edits_after_simulation(
+            job_id=job_id,
+            after_image_path=after_image_path,
+            before_image_path=before_image_path,
+            focus_targets=focus_targets,
+            focus_regions=focus_regions,
+            model_name=model_name,
+            note=note,
+            style_reference_image_paths=style_reference_image_paths,
+            brand=brand,
+            mask_path=mask_path,
+            output_dir=output_dir,
+            custom_prompt=effective_custom_prompt,
+            strong_watermark=(track == "preop_simulation"),
+            eval_regions=eval_regions,
+            attach_before_to_model=attach_before_to_model,
+        )
+    else:
+        raise ValueError(f"unsupported simulation provider: {provider}")
+
+    if isinstance(res.get("audit"), dict):
+        res["audit"]["simulation_track"] = track
+        if subregion_keys:
+            res["audit"]["subregion_keys"] = list(subregion_keys)
+        policy = res["audit"].get("policy")
+        if isinstance(policy, dict) and track == "preop_simulation":
+            policy["artifact_mode"] = "ai_preop_simulation"
+            policy["simulation_track"] = "preop_simulation"
+            policy["watermark_required"] = False
+            policy["mix_with_real_case"] = False
+            policy["can_publish_default"] = False
+    return res

@@ -1,0 +1,131 @@
+"""Catalog for target-style image tools that run without a pre-existing case."""
+from __future__ import annotations
+
+from typing import Any
+
+from .. import ai_generation_adapter
+
+TOOLS: dict[str, dict[str, Any]] = {
+    "healvision": {
+        "key": "healvision",
+        "name": "变美恢复预览",
+        "description": "上传术后图（可选术前参考图），按部位做保真局部增强，输出效果图、差异热图和审计记录。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": ["面部轮廓", "肤质"],
+        "requires_after_image": True,
+        "requires_regions": False,
+        "supports_regions": True,
+        "supports_region_instructions": False,
+        "supports_mask": False,
+        "allowed_providers": ["direct_images_edits", "ps_model_router", "comfyui_local"],
+    },
+    "ai-retouch": {
+        "key": "ai-retouch",
+        "name": "AI P图",
+        "description": "上传图 + 框选区域 + 每个框的修改说明，按框内指令做局部重绘。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": True,
+        "requires_regions": True,
+        "supports_regions": True,
+        "supports_region_instructions": True,
+        "supports_mask": True,
+        "allowed_providers": ["direct_images_edits", "ps_model_router", "comfyui_local"],
+    },
+    "single-area-adjustment": {
+        "key": "single-area-adjustment",
+        "name": "单部位精细化调整",
+        "description": "按 35 个精细解剖亚区限位词 + 视角/强度规则 + 可选框选/遮罩，做克制保真的局部微调。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": True,
+        "requires_regions": False,
+        "supports_regions": True,
+        "supports_region_instructions": True,
+        "supports_mask": True,
+        "supports_reference_images": False,
+        "mode": "image_edit",
+        "allowed_providers": ["direct_images_edits", "ps_model_router", "comfyui_local"],
+    },
+    "free-image": {
+        "key": "free-image",
+        "name": "自由生图",
+        "description": "支持 0–3 张参考图 + 自由提示词 + 真实皮肤模式，走直连生图模式并输出审计留痕。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": False,
+        "requires_regions": False,
+        "supports_regions": False,
+        "supports_region_instructions": False,
+        "supports_mask": False,
+        "supports_reference_images": True,
+        "max_reference_images": 3,
+        "supports_real_skin_mode": True,
+        "mode": "image_generation",
+        "allowed_providers": ["direct_images_generations", "direct_images_edits"],
+    },
+    "second-life": {
+        "key": "second-life",
+        "name": "第二人生",
+        "description": "锁定参考人物身份，按场景/服装/发型/姿势（200 条预置选项）生成真实 iPhone 生活照。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": False,
+        "requires_regions": False,
+        "supports_regions": False,
+        "supports_region_instructions": False,
+        "supports_mask": False,
+        "supports_reference_images": True,
+        "max_reference_images": 3,
+        "mode": "image_generation",
+        "allowed_providers": ["direct_images_generations", "direct_images_edits"],
+    },
+    "prevsim": {
+        "key": "prevsim",
+        "name": "PreVSim 术前效果模拟",
+        "description": "按术前/恢复中/术后三段严格隔离提示词与参考图角色（术后参考仅附加到稳定期），输出分阶段沟通模拟图。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": False,
+        "requires_regions": False,
+        "supports_regions": True,
+        "supports_region_instructions": False,
+        "supports_mask": False,
+        "supports_reference_images": True,
+        "max_reference_images": 4,
+        "mode": "multi_stage_simulation",
+        "allowed_providers": ["direct_images_generations", "direct_images_edits"],
+    },
+    "ai-model": {
+        "key": "ai-model",
+        "name": "AI 模特画布",
+        "description": "支持生成模特、生活场景、变丑/变美/恢复期模拟、院内照、人物合影 7 类图像节点。",
+        "provider": ai_generation_adapter.DIRECT_IMAGES_GENERATIONS_PROVIDER,
+        "brand": "meiji_ai",
+        "default_focus_targets": [],
+        "requires_after_image": False,
+        "requires_regions": False,
+        "supports_regions": False,
+        "supports_region_instructions": False,
+        "supports_mask": False,
+        "supports_reference_images": True,
+        "max_reference_images": 3,
+        "mode": "image_generation",
+        "allowed_providers": ["direct_images_generations", "direct_images_edits"],
+    },
+}
+
+
+def list_tools() -> list[dict[str, Any]]:
+    return [dict(value) for value in TOOLS.values()]
+
+
+def get_tool(tool_key: str) -> dict[str, Any] | None:
+    tool = TOOLS.get(str(tool_key or "").strip())
+    return dict(tool) if tool else None

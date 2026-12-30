@@ -27,6 +27,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .services import brand_logos, face_biometrics
+
 # Locate the case-layout-board skill. The skill lives outside this repo.
 SKILL_ROOT = Path.home() / "Desktop" / "飞书Claude" / "skills" / "case-layout-board"
 SKILL_SCRIPT = SKILL_ROOT / "scripts" / "case_layout_board.py"
@@ -81,7 +83,17 @@ if hasattr(module, "is_generated_case_layout_path"):
 
     module.is_generated_case_layout_path = _is_generated_or_workbench_path
 
+import os as _logo_os
+_custom_brand_logo = _logo_os.environ.get("CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH", "").strip()
+if _custom_brand_logo and Path(_custom_brand_logo).is_file():
+    if hasattr(module, "BRANDS") and isinstance(module.BRANDS, dict):
+        for _bk, _bv in module.BRANDS.items():
+            if _bk == brand_token or (isinstance(_bv, dict) and _bv.get("name") == brand_token):
+                _bv["logo_path"] = _custom_brand_logo
+
 brand_dict = module.resolve_brand(brand_token)
+if _custom_brand_logo and Path(_custom_brand_logo).is_file() and isinstance(brand_dict, dict):
+    brand_dict["logo_path"] = _custom_brand_logo
 manifest = module.build_manifest(
     Path(case_dir),
     brand_dict,
@@ -105,6 +117,15 @@ def _run_skill(case_dir: Path, brand: str, template: str, semantic_judge_mode: s
             f"Set CASE_LAYOUT_SKILL_PYTHON to a python3 with cv2 + mediapipe + numpy + pillow installed."
         )
 
+    custom_logo = brand_logos.find_custom_logo_path(brand)
+    skill_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": os.environ.get("HOME", ""),
+        "PYTHONIOENCODING": "utf-8",
+    }
+    if custom_logo:
+        skill_env["CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH"] = str(custom_logo)
+
     proc = subprocess.run(
         [
             SKILL_PYTHON,
@@ -121,11 +142,7 @@ def _run_skill(case_dir: Path, brand: str, template: str, semantic_judge_mode: s
         timeout=timeout,
         # Skill's heavy deps (cv2/mediapipe) need a clean env; pass through
         # PATH/HOME so MediaPipe can find its model cache.
-        env={
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": os.environ.get("HOME", ""),
-            "PYTHONIOENCODING": "utf-8",
-        },
+        env=skill_env,
     )
     if proc.returncode != 0:
         raise RuntimeError(
@@ -225,37 +242,65 @@ def _extract_per_image_metadata(groups: list[dict[str, Any]]) -> list[dict[str, 
     return out
 
 
+def _pose_delta_numeric(raw: Any) -> float | None:
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    if isinstance(raw, dict):
+        for key in ("weighted", "max", "total"):
+            val = raw.get(key)
+            if isinstance(val, (int, float)):
+                return float(val)
+        axes = [abs(float(raw[k])) for k in ("yaw", "pitch", "roll") if isinstance(raw.get(k), (int, float))]
+        if axes:
+            return max(axes)
+    return None
+
+
+def _sharp_ratio_from_slot(slot_data: dict[str, Any]) -> float | None:
+    explicit = slot_data.get("sharp_ratio_min") or slot_data.get("sharp_ratio")
+    if isinstance(explicit, (int, float)):
+        return float(explicit)
+    before = slot_data.get("before") if isinstance(slot_data.get("before"), dict) else None
+    after = slot_data.get("after") if isinstance(slot_data.get("after"), dict) else None
+    if before and after:
+        bs = before.get("sharpness_score")
+        as_ = after.get("sharpness_score")
+        if isinstance(bs, (int, float)) and isinstance(as_, (int, float)) and max(bs, as_) > 0:
+            return round(min(float(bs), float(as_)) / max(float(bs), float(as_)), 4)
+    return None
+
+
 def _extract_geometric_aggregates(groups: list[dict[str, Any]]) -> tuple[float | None, float | None]:
     """Reduce per-group pose/sharpness signals into case-level max/min.
 
-    Each group typically contains a `pair_review` dict with `pose_delta_max`,
-    `sharp_ratio_min`, etc. We take the highest pose_delta and lowest sharp_ratio
-    across all groups so the case-level number reflects the worst slot.
+    Handles both legacy scalar fields (`pair_review.pose_delta_max`) and current
+    `selected_slots[slot]` dict payloads (`pose_delta.weighted` + before/after `sharpness_score`).
     """
     pose_deltas: list[float] = []
     sharp_ratios: list[float] = []
     for group in groups or []:
-        pair = group.get("pair_review") if isinstance(group, dict) else None
+        if not isinstance(group, dict):
+            continue
+        pair = group.get("pair_review")
         if isinstance(pair, dict):
-            pd = pair.get("pose_delta_max")
-            if isinstance(pd, (int, float)):
-                pose_deltas.append(float(pd))
+            pd = _pose_delta_numeric(pair.get("pose_delta_max"))
+            if pd is not None:
+                pose_deltas.append(pd)
             sr = pair.get("sharp_ratio_min")
             if isinstance(sr, (int, float)):
                 sharp_ratios.append(float(sr))
-        # Some groups expose pose_delta directly on slots
-        slots = group.get("selected_slots") if isinstance(group, dict) else None
+        slots = group.get("selected_slots")
         if isinstance(slots, dict):
             for slot_data in slots.values():
                 if isinstance(slot_data, dict):
-                    pd = slot_data.get("pose_delta_max") or slot_data.get("pose_delta")
-                    if isinstance(pd, (int, float)):
-                        pose_deltas.append(float(pd))
-                    sr = slot_data.get("sharp_ratio_min") or slot_data.get("sharp_ratio")
-                    if isinstance(sr, (int, float)):
-                        sharp_ratios.append(float(sr))
-    pose_max = max(pose_deltas) if pose_deltas else None
-    sharp_min = min(sharp_ratios) if sharp_ratios else None
+                    pd = _pose_delta_numeric(slot_data.get("pose_delta_max") or slot_data.get("pose_delta"))
+                    if pd is not None:
+                        pose_deltas.append(pd)
+                    sr = _sharp_ratio_from_slot(slot_data)
+                    if sr is not None:
+                        sharp_ratios.append(sr)
+    pose_max = round(max(pose_deltas), 4) if pose_deltas else None
+    sharp_min = round(min(sharp_ratios), 4) if sharp_ratios else None
     return pose_max, sharp_min
 
 
@@ -333,6 +378,23 @@ def upgrade_case_to_v3(
 
     # --- Per-image + raw blocking/warnings transparent passthrough ---
     image_metadata = _extract_per_image_metadata(groups)
+    # Enrich with local InsightFace ArcFace embeddings (cached on disk) + MediaPipe EAR/gaze
+    biometric_targets = [
+        str(item.get("relative_path") or item.get("filename") or "").strip()
+        for item in image_metadata
+        if item.get("relative_path") or item.get("filename")
+    ]
+    if biometric_targets:
+        biometrics_map = face_biometrics.extract_case_biometrics(
+            case_dir,
+            biometric_targets,
+            skill_python=SKILL_PYTHON,
+        )
+        for item in image_metadata:
+            rel_key = str(item.get("relative_path") or item.get("filename") or "")
+            rec = biometrics_map.get(rel_key) or biometrics_map.get(str(item.get("filename") or ""))
+            if rec:
+                item.update(face_biometrics.public_biometrics_fields(rec))
     raw_blocking_strings = [str(x) for x in (manifest.get("blocking_issues") or [])]
     raw_warning_strings = [str(x) for x in (manifest.get("warnings") or [])]
 

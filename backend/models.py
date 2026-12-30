@@ -196,6 +196,7 @@ class FocusRegion(BaseModel):
     width: float
     height: float
     label: str | None = None
+    instruction: str | None = None
 
 
 class SimulateAfterRequest(BaseModel):
@@ -205,9 +206,13 @@ class SimulateAfterRequest(BaseModel):
     before_image: ManualRenderImageInput | None = None
     focus_targets: list[str] = Field(default_factory=list)
     focus_regions: list[FocusRegion] = Field(default_factory=list)
+    subregion_keys: list[str] = Field(default_factory=list)
+    simulation_track: Literal["auto", "postop_refine", "preop_simulation"] = "auto"
+    strength: Literal["light", "standard", "strong"] | None = None
+    view_angle: str | None = None
     ai_generation_authorized: bool = False
     brand: str = "fumei"
-    provider: str = "ps_model_router"
+    provider: str | None = None
     model_name: str | None = None
     note: str | None = None
     style_reference_paths: list[str] = Field(default_factory=list)
@@ -225,6 +230,94 @@ class SimulateAfterResponse(BaseModel):
     output_refs: list[dict[str, Any]]
     audit: dict[str, Any]
     error_message: str | None = None
+
+
+class ToolSelection(BaseModel):
+    key: str
+    note: str | None = None
+
+
+class ToolReferenceImageInput(ManualRenderImageInput):
+    kind: Literal["existing", "upload", "tool_run"] = "upload"
+    role: str | None = None
+    source_run_id: int | None = None
+    source_kind: str | None = None
+
+
+class ToolRunRequest(BaseModel):
+    """A target-style tool invocation that does not require a pre-existing case."""
+
+    tool: str
+    after_image: ManualRenderImageInput | None = None
+    before_image: ManualRenderImageInput | None = None
+    mask_image: ManualRenderImageInput | None = None
+    focus_targets: list[str] = Field(default_factory=list)
+    focus_regions: list[FocusRegion] = Field(default_factory=list)
+    provider: str | None = None
+    model_name: str | None = None
+    note: str | None = None
+    ai_generation_authorized: bool = False
+    async_mode: bool = False
+    preset_keys: list[str] = Field(default_factory=list)
+    sticker_keys: list[str] = Field(default_factory=list)
+    selections: list[ToolSelection] = Field(default_factory=list)
+    subregion_keys: list[str] = Field(default_factory=list)
+    simulation_track: Literal["auto", "postop_refine", "preop_simulation"] = "auto"
+    view_angle: str | None = None
+    strength: str | None = None
+    global_note: str | None = None
+    prompt_override: str | None = None
+    reference_images: list[ToolReferenceImageInput] = Field(default_factory=list)
+    scene: str | None = None
+    outfit: str | None = None
+    hairstyle: str | None = None
+    pose: str | None = None
+    prompt: str | None = None
+    real_skin_mode: bool = False
+    style_mode: str | None = None
+    angle: str | None = None
+    shot: str | None = None
+    bystanders: str | None = None
+    project: str | None = None
+    improvement_level: str | None = None
+    stages: list[str] = Field(default_factory=list)
+    before_prompt: str | None = None
+    during_prompt: str | None = None
+    after_prompt: str | None = None
+    lock_face: bool = True
+    subject_profile: dict[str, Any] = Field(default_factory=dict)
+    ai_model_mode: str | None = None
+    ai_model_params: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolRunResponse(BaseModel):
+    id: int
+    tool: str
+    status: str
+    provider: str | None = None
+    model_name: str | None = None
+    focus_targets: list[str] = []
+    focus_regions: list[dict[str, Any]] = []
+    preset_keys: list[str] = []
+    sticker_keys: list[str] = []
+    selections: list[dict[str, Any]] = []
+    view_angle: str | None = None
+    strength: str | None = None
+    global_note: str | None = None
+    prompt_override: str | None = None
+    scene: str | None = None
+    outfit: str | None = None
+    hairstyle: str | None = None
+    pose: str | None = None
+    ai_model_mode: str | None = None
+    ai_model_params: dict[str, Any] = Field(default_factory=dict)
+    output_refs: list[dict[str, Any]] = []
+    audit: dict[str, Any] = {}
+    progress: dict[str, Any] = {}
+    error_message: str | None = None
+    watermarked: bool = False
+    created_at: str | None = None
+    updated_at: str | None = None
 
 
 class GroupSimulateAfterResponse(BaseModel):
@@ -391,3 +484,144 @@ class IssueDictEntry(BaseModel):
     code: str
     zh: str
     next: str
+
+
+class VisionAnalyzeImageInput(BaseModel):
+    filename: str = "upload.jpg"
+    data_url: str
+    hint_phase: Literal["before", "after", "intraop"] | None = None
+
+
+class VisionAnalyzeRequest(BaseModel):
+    case_id: int | None = None
+    images: list[VisionAnalyzeImageInput] = Field(default_factory=list)
+    project_hint: str | None = None
+    on_low_confidence: Literal["confirm", "fallback_preop"] = "confirm"
+    max_subregions: int = Field(default=5, ge=1, le=10)
+
+
+class VisionAnalyzedImage(BaseModel):
+    index: int
+    filename: str
+    phase: Literal["before", "after", "intraop", "uncertain"]
+    view: str
+    confidence: float
+    source: str
+    evidence: str
+    exif_datetime: str | None = None
+    vlm_predicted_phase: str | None = None
+    vlm_confidence: float | None = None
+
+
+class VisionBBox(BaseModel):
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+class VisionRecommendedSubregion(BaseModel):
+    key: str
+    parent_zone: str
+    label: str
+    issue_evidence: str
+    suggested_strength: Literal["light", "standard", "strong"] = "standard"
+    bbox: VisionBBox | None = None
+    boundary_anchor: str
+    forbidden_drift: str
+    anti_artifact_guard: str
+    action_prompt: str
+
+
+class VisionAnalyzeResponse(BaseModel):
+    case_id: int | None = None
+    workflow_track: Literal["postop_refine", "preop_simulation", "needs_phase_confirm"]
+    track_reason: str
+    confidence: float
+    confidence_threshold: float
+    needs_phase_confirm: bool
+    low_confidence_fallback: bool = False
+    suggested_before_index: int | None = None
+    suggested_after_index: int | None = None
+    images: list[VisionAnalyzedImage]
+    recommended_subregions: list[VisionRecommendedSubregion]
+    dropped_invalid_subregions: list[str] = Field(default_factory=list)
+    overall_summary: str
+    provider: str
+    model_name: str
+    provider_source: str | None = None
+    duration_ms: int
+
+
+class VideoReferenceAssetInput(BaseModel):
+    """One image or motion-video reference asset for an isolated video run."""
+
+    kind: Literal["upload", "url", "tool_run"]
+    upload_name: str | None = None
+    data_url: str | None = None
+    url: str | None = None
+    role: str | None = None
+    source_run_id: int | None = None
+    source_kind: str | None = None
+
+
+class VideoRunRequest(BaseModel):
+    """Request envelope for isolated video-generation tasks (/api/video-runs)."""
+
+    tool: str
+    provider: str | None = None
+    prompt: str | None = None
+    negative_prompt: str | None = None
+    model_name: str | None = None
+    duration_sec: int = Field(default=5, ge=3, le=15)
+    aspect_ratio: Literal["9:16", "16:9", "1:1"] = "9:16"
+    resolution: Literal["720p", "1080p"] = "720p"
+    motion_preset: str | None = None
+    reference_images: list[VideoReferenceAssetInput] = Field(default_factory=list)
+    motion_video: VideoReferenceAssetInput | None = None
+    global_note: str | None = None
+    ai_generation_authorized: bool = False
+    async_mode: bool = True
+
+
+class VideoAttachRequest(BaseModel):
+    """Attach a generated or secondary-edited video file to a video run."""
+
+    upload_name: str
+    data_url: str
+    external_url: str | None = None
+    revision_note: str | None = None
+
+
+class VideoWebHandoffUpdateRequest(BaseModel):
+    """Persist the external Google Flow / AI Studio edit URL on a web-handoff video run."""
+
+    external_url: str | None = None
+
+
+class VideoFlowSecondaryEditRequest(BaseModel):
+    """Trigger automated secondary edit on a saved Google Flow /edit/ URL."""
+
+    preset_key: str | None = None
+    instruction: str | None = None
+    async_mode: bool = True
+
+
+class VideoRunResponse(BaseModel):
+    id: int
+    tool: str
+    status: str
+    provider: str | None = None
+    model_name: str | None = None
+    upstream_task_id: str | None = None
+    prompt: str = ""
+    negative_prompt: str | None = None
+    duration_sec: int | None = None
+    aspect_ratio: str | None = None
+    resolution: str | None = None
+    output_refs: list[dict[str, Any]] = []
+    audit: dict[str, Any] = {}
+    progress: dict[str, Any] = {}
+    error_message: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None

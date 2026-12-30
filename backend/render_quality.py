@@ -338,6 +338,46 @@ def evaluate_render_result(result: dict[str, Any]) -> dict[str, Any]:
 
 def persist_render_quality(conn: sqlite3.Connection, job_id: int, quality: dict[str, Any]) -> None:
     now = _now_iso()
+    quality_status = str(quality["quality_status"])
+    can_publish = bool(quality["can_publish"])
+    metrics = dict(quality.get("metrics") or {})
+
+    # Enforce open publish-blocking review tickets (e.g. unverified / mismatched face identity)
+    # so `force=true` render runs can never slip past unresolved blocks_publish=1 tickets.
+    try:
+        job_row = conn.execute("SELECT case_id FROM render_jobs WHERE id = ?", (job_id,)).fetchone()
+        if job_row and job_row[0] is not None:
+            case_id = int(job_row[0])
+            open_blockers = conn.execute(
+                """
+                SELECT id, reason_code, slot, message
+                FROM review_tickets
+                WHERE case_id = ? AND status = 'open' AND blocks_publish = 1
+                ORDER BY id ASC
+                """,
+                (case_id,),
+            ).fetchall()
+            if open_blockers:
+                can_publish = False
+                if quality_status == "done":
+                    quality_status = "done_with_issues"
+                metrics["open_publish_blocking_tickets"] = len(open_blockers)
+                metrics["open_publish_blocking_reasons"] = [
+                    {
+                        "ticket_id": int(r[0]),
+                        "reason_code": str(r[1] or ""),
+                        "slot": r[2],
+                        "message": str(r[3] or ""),
+                    }
+                    for r in open_blockers[:8]
+                ]
+    except sqlite3.OperationalError:
+        pass
+
+    quality["quality_status"] = quality_status
+    quality["can_publish"] = can_publish
+    quality["metrics"] = metrics
+
     conn.execute(
         """
         INSERT INTO render_quality
@@ -358,14 +398,14 @@ def persist_render_quality(conn: sqlite3.Connection, job_id: int, quality: dict[
         """,
         (
             job_id,
-            quality["quality_status"],
+            quality_status,
             quality["quality_score"],
-            1 if quality["can_publish"] else 0,
+            1 if can_publish else 0,
             quality["artifact_mode"],
             quality["manifest_status"],
             quality["blocking_count"],
             quality["warning_count"],
-            json.dumps(quality["metrics"], ensure_ascii=False),
+            json.dumps(metrics, ensure_ascii=False),
             now,
             now,
         ),

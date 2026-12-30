@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from . import stress
+from .services import brand_logos
 
 # Same skill paths as skill_bridge — keep in sync.
 SKILL_ROOT = Path.home() / "Desktop" / "飞书Claude" / "skills" / "case-layout-board"
@@ -648,7 +649,17 @@ def _result_payload(manifest, final_path, manifest_path, output_path=None, rende
         payload["render_error"] = str(render_error)
     return payload
 
+import os as _logo_os
+_custom_brand_logo = _logo_os.environ.get("CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH", "").strip()
+if _custom_brand_logo and Path(_custom_brand_logo).is_file():
+    if hasattr(case_layout, "BRANDS") and isinstance(case_layout.BRANDS, dict):
+        for _bk, _bv in case_layout.BRANDS.items():
+            if _bk == brand_token or (isinstance(_bv, dict) and _bv.get("name") == brand_token):
+                _bv["logo_path"] = _custom_brand_logo
+
 brand_dict = case_layout.resolve_brand(brand_token)
+if _custom_brand_logo and Path(_custom_brand_logo).is_file() and isinstance(brand_dict, dict):
+    brand_dict["logo_path"] = _custom_brand_logo
 manifest = case_layout.build_manifest(
     Path(case_dir),
     brand_dict,
@@ -1455,6 +1466,7 @@ def _build_manual_preview_runner() -> str:
     return r"""
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -1475,7 +1487,17 @@ render_module = _load("render_brand_clean", render_script_path)
 
 case_dir = Path(payload["case_dir"])
 preview_dir = Path(payload["preview_dir"])
-brand = case_layout.resolve_brand(payload.get("brand") or "fumei")
+brand_token = payload.get("brand") or "fumei"
+import os as _logo_os
+_custom_brand_logo = _logo_os.environ.get("CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH", "").strip()
+if _custom_brand_logo and Path(_custom_brand_logo).is_file():
+    if hasattr(case_layout, "BRANDS") and isinstance(case_layout.BRANDS, dict):
+        for _bk, _bv in case_layout.BRANDS.items():
+            if _bk == brand_token or (isinstance(_bv, dict) and _bv.get("name") == brand_token):
+                _bv["logo_path"] = _custom_brand_logo
+brand = case_layout.resolve_brand(brand_token)
+if _custom_brand_logo and Path(_custom_brand_logo).is_file() and isinstance(brand, dict):
+    brand["logo_path"] = _custom_brand_logo
 view = payload.get("view") or "front"
 before_path = str(Path(payload["before_path"]))
 after_path = str(Path(payload["after_path"]))
@@ -1601,7 +1623,7 @@ sys.stdout.write(json.dumps({
 """
 
 
-def _render_subprocess_env() -> dict[str, str]:
+def _render_subprocess_env(extra_env: dict[str, str] | None = None) -> dict[str, str]:
     """Environment for the heavy skill subprocess.
 
     Semantic helpers improve classification, but a slow helper cannot be
@@ -1630,10 +1652,17 @@ def _render_subprocess_env() -> dict[str, str]:
         value = os.environ.get(name)
         if value:
             env[name] = value
+    if extra_env:
+        env.update(extra_env)
     return env
 
 
-def _run_render_subprocess(args: list[str], timeout: int) -> subprocess.CompletedProcess[str]:
+def _run_render_subprocess(
+    args: list[str],
+    timeout: int,
+    *,
+    extra_env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     """Run render in a killable process group.
 
     The skill can spawn Node helpers for semantic checks. On timeout, kill the
@@ -1644,7 +1673,7 @@ def _run_render_subprocess(args: list[str], timeout: int) -> subprocess.Complete
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env=_render_subprocess_env(),
+        env=_render_subprocess_env(extra_env),
         start_new_session=True,
     )
     try:
@@ -1701,6 +1730,8 @@ def run_render(
 
     overrides_json = json.dumps(manual_overrides or {}, ensure_ascii=False)
     selection_plan_json = json.dumps(selection_plan or {}, ensure_ascii=False)
+    custom_logo = brand_logos.find_custom_logo_path(brand)
+    extra_env = {"CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH": str(custom_logo)} if custom_logo else None
 
     proc = _run_render_subprocess(
         [
@@ -1718,6 +1749,7 @@ def run_render(
             selection_plan_json,
         ],
         timeout,
+        extra_env=extra_env,
     )
     if proc.returncode != 0:
         stderr = _summarize_subprocess_error(proc.stderr, proc.stdout)
@@ -1775,6 +1807,15 @@ def run_manual_render_preview(
         "after_path": str(after_path),
         "before_transform": before_transform,
     }
+    custom_logo = brand_logos.find_custom_logo_path(brand)
+    preview_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "HOME": os.environ.get("HOME", ""),
+        "PYTHONIOENCODING": "utf-8",
+        "CASE_LAYOUT_FEISHU_COMPACT": "0",
+    }
+    if custom_logo:
+        preview_env["CASE_WORKBENCH_CUSTOM_BRAND_LOGO_PATH"] = str(custom_logo)
     proc = subprocess.run(
         [
             SKILL_PYTHON,
@@ -1787,12 +1828,7 @@ def run_manual_render_preview(
         capture_output=True,
         text=True,
         timeout=timeout,
-        env={
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": os.environ.get("HOME", ""),
-            "PYTHONIOENCODING": "utf-8",
-            "CASE_LAYOUT_FEISHU_COMPACT": "0",
-        },
+        env=preview_env,
     )
     if proc.returncode != 0:
         stderr = _summarize_subprocess_error(proc.stderr, proc.stdout)

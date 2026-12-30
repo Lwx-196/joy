@@ -32,7 +32,7 @@ def _env_int(name: str, default: int) -> int:
 SQLITE_BUSY_TIMEOUT_MS = _env_int("CASE_WORKBENCH_SQLITE_BUSY_TIMEOUT_MS", 5000)
 SCHEMA_LOCK_TIMEOUT_SEC = _env_int("CASE_WORKBENCH_SCHEMA_LOCK_TIMEOUT_SEC", 30)
 SCHEMA_COMPONENT = "main"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_versions (
@@ -377,6 +377,47 @@ CREATE TABLE IF NOT EXISTS simulation_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_simulation_jobs_group ON simulation_jobs(group_id);
 CREATE INDEX IF NOT EXISTS idx_simulation_jobs_status ON simulation_jobs(status);
+
+-- 通用工具运行（目标工具兼容层）。与 case 绑定解耦，按工具输入/输出独立留痕。
+CREATE TABLE IF NOT EXISTS tool_runs (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  tool_key           TEXT NOT NULL,
+  status             TEXT NOT NULL,
+  provider           TEXT,
+  model_name         TEXT,
+  focus_targets_json TEXT NOT NULL DEFAULT '[]',
+  focus_regions_json TEXT NOT NULL DEFAULT '[]',
+  input_json         TEXT NOT NULL DEFAULT '{}',
+  output_refs_json   TEXT NOT NULL DEFAULT '[]',
+  audit_json         TEXT NOT NULL DEFAULT '{}',
+  error_message      TEXT,
+  watermarked        INTEGER NOT NULL DEFAULT 0,
+  created_at         TIMESTAMP NOT NULL,
+  updated_at         TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tool_runs_tool ON tool_runs(tool_key, created_at DESC);
+
+-- 独立视频生成任务表。与图像 tool_runs 严格解耦，便于异步轮询、断点同步与审计。
+CREATE TABLE IF NOT EXISTS video_runs (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  tool_key           TEXT NOT NULL,
+  status             TEXT NOT NULL,
+  provider           TEXT,
+  model_name         TEXT,
+  upstream_task_id   TEXT,
+  prompt             TEXT NOT NULL DEFAULT '',
+  negative_prompt    TEXT,
+  duration_sec       INTEGER,
+  aspect_ratio       TEXT,
+  resolution         TEXT,
+  input_json         TEXT NOT NULL DEFAULT '{}',
+  output_refs_json   TEXT NOT NULL DEFAULT '[]',
+  audit_json         TEXT NOT NULL DEFAULT '{}',
+  error_message      TEXT,
+  created_at         TIMESTAMP NOT NULL,
+  updated_at         TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_video_runs_tool ON video_runs(tool_key, created_at DESC);
 """
 
 

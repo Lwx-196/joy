@@ -1,6 +1,7 @@
 """Pre-render source gate for formal render enqueue."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any
 
@@ -390,23 +391,56 @@ def evaluate_pre_render_gate(
 
         persisted: list[dict[str, Any]] = []
         if persist_tickets:
+            active_ids: set[int] = set()
             for item in planned_tickets:
-                persisted.append(
-                    tickets.upsert_open_ticket(
-                        active,
-                        case_id=case_id,
-                        render_job_id=None,
-                        ticket_type=str(item["ticket_type"]),
-                        stage=str(item["stage"]),
-                        reason_code=str(item["reason_code"]),
-                        message=str(item["message"]),
-                        evidence=item.get("evidence") if isinstance(item.get("evidence"), dict) else {},
-                        blocks_render=bool(item.get("blocks_render")),
-                        blocks_publish=bool(item.get("blocks_publish")),
-                        slot=item.get("slot"),
-                        source_filename=item.get("source_filename"),
-                    )
+                saved = tickets.upsert_open_ticket(
+                    active,
+                    case_id=case_id,
+                    render_job_id=None,
+                    ticket_type=str(item["ticket_type"]),
+                    stage=str(item["stage"]),
+                    reason_code=str(item["reason_code"]),
+                    message=str(item["message"]),
+                    evidence=item.get("evidence") if isinstance(item.get("evidence"), dict) else {},
+                    blocks_render=bool(item.get("blocks_render")),
+                    blocks_publish=bool(item.get("blocks_publish")),
+                    slot=item.get("slot"),
+                    source_filename=item.get("source_filename"),
                 )
+                persisted.append(saved)
+                if saved.get("id") is not None:
+                    active_ids.add(int(saved["id"]))
+
+            # Auto-resolve stale open pre_render_gate tickets that no longer trigger
+            # (e.g. after ArcFace embeddings verify identity or missing slots are filled).
+            stale_rows = active.execute(
+                """
+                SELECT id FROM review_tickets
+                WHERE case_id = ? AND stage = ? AND status = 'open'
+                """,
+                (case_id, STAGE),
+            ).fetchall()
+            now_ts = tickets.now_iso()
+            auto_decision = json.dumps(
+                {"auto_resolved": True, "reason": "cleared_by_pre_render_gate"},
+                ensure_ascii=False,
+            )
+            for row in stale_rows:
+                tid = int(row["id"])
+                if tid not in active_ids:
+                    active.execute(
+                        """
+                        UPDATE review_tickets
+                        SET status = 'resolved',
+                            decision_json = ?,
+                            resolved_at = ?,
+                            updated_at = ?
+                        WHERE id = ?
+                        """,
+                        (auto_decision, now_ts, now_ts, tid),
+                    )
+            if owns_conn:
+                active.commit()
         result_tickets = persisted if persist_tickets else planned_tickets
         blocks_render = [ticket for ticket in result_tickets if bool(ticket.get("blocks_render"))]
         gate = {

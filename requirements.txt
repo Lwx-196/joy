@@ -5,3 +5,4 @@ python-dotenv>=1.0
 python-levenshtein>=0.25
 Pillow>=10.0
 pillow-heif>=0.18
+requests>=2.31

@@ -1171,6 +1171,15 @@ def candidate_quality(image: dict[str, Any], source_role: str) -> dict[str, Any]
     elif any("正脸检测失败，已使用侧脸检测兜底" in issue for issue in issues):
         warnings.append({"code": "profile_fallback", "severity": "info", "message": "侧脸检测已兜底，不作为阻断"})
         reasons.append("侧脸检测兜底可用")
+    eye_blink = float_value(image.get("eye_blink_score"))
+    eye_look_down = float_value(image.get("eye_look_down_score"))
+    eye_min_ear = float_value(image.get("eye_min_ear"))
+    if (eye_blink is not None and eye_blink >= 0.35) or (eye_min_ear is not None and eye_min_ear < 0.17):
+        score -= 16
+        warnings.append({"code": "eye_closed_blink", "severity": "review", "message": "检测到闭眼或明显眨眼，建议优先换片"})
+    elif (eye_look_down is not None and eye_look_down >= 0.18) or (eye_min_ear is not None and eye_min_ear < 0.23):
+        score -= 9
+        warnings.append({"code": "eye_gaze_down", "severity": "info", "message": "视线偏下或轻度半闭眼，优先选择平视清晰候选"})
     if not reasons:
         reasons.append("基础候选")
     if view in {"oblique", "side"} and (
@@ -1302,6 +1311,27 @@ def slot_pair_quality(view: str, before: dict[str, Any] | None, after: dict[str,
         elif before_direction and after_direction and before_direction != after_direction:
             score -= 16
             warnings.append({"code": "direction_mismatch", "severity": "review", "message": "侧向术前术后方向不一致"})
+    before_look_down = float_value(before.get("eye_look_down_score"))
+    after_look_down = float_value(after.get("eye_look_down_score"))
+    before_ear = float_value(before.get("eye_min_ear"))
+    after_ear = float_value(after.get("eye_min_ear"))
+    gaze_delta = (
+        round(abs(before_look_down - after_look_down), 4)
+        if before_look_down is not None and after_look_down is not None
+        else None
+    )
+    ear_delta = (
+        round(abs(before_ear - after_ear), 4)
+        if before_ear is not None and after_ear is not None
+        else None
+    )
+    if (gaze_delta is not None and gaze_delta >= 0.14) or (ear_delta is not None and ear_delta >= 0.055):
+        score -= 6
+        if gaze_delta is not None:
+            metrics["eye_gaze_delta"] = gaze_delta
+        if ear_delta is not None:
+            metrics["eye_ear_delta"] = ear_delta
+        warnings.append({"code": "eye_gaze_mismatch", "severity": "info", "message": "术前术后睁眼度或视线方向略有差异"})
     combined_warnings = [
         *(before.get("quality_warnings") or []),
         *(after.get("quality_warnings") or []),

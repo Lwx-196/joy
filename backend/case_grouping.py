@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import scanner
+from . import scanner, source_selection
 
 STAGE_DIR_TOKENS = (
     "术前",
@@ -104,9 +104,16 @@ def _quality_from_skill(meta: dict[str, Any]) -> dict[str, Any]:
         "sharpness_score": meta.get("sharpness_score"),
         "sharpness_level": meta.get("sharpness_level"),
         "pose": meta.get("pose"),
+        "direction": meta.get("direction"),
         "angle_confidence": meta.get("angle_confidence"),
         "rejection_reason": meta.get("rejection_reason"),
         "issues": meta.get("issues") or [],
+        "identity_provider": meta.get("identity_provider"),
+        "face_count": meta.get("face_count"),
+        "face_det_score": meta.get("face_det_score"),
+        "eye_min_ear": meta.get("eye_min_ear"),
+        "eye_blink_score": meta.get("eye_blink_score"),
+        "eye_look_down_score": meta.get("eye_look_down_score"),
     }
 
 
@@ -209,6 +216,36 @@ def _best_by_view(observations: list[dict[str, Any]], phase: str) -> dict[str, d
     return out
 
 
+def _obs_to_selection_candidate(obs: dict[str, Any], slot: str) -> dict[str, Any]:
+    q = obs.get("quality") if isinstance(obs.get("quality"), dict) else {}
+    cand = {
+        "case_id": obs.get("case_id"),
+        "source_role": "primary",
+        "filename": obs.get("image_path"),
+        "render_filename": obs.get("image_path"),
+        "phase": obs.get("phase"),
+        "phase_source": "filename" if obs.get("source") == "skill_v3" else "filename",
+        "view": slot,
+        "view_source": "pose" if obs.get("source") == "skill_v3" else "filename",
+        "manual": False,
+        "angle_confidence": q.get("angle_confidence") if q.get("angle_confidence") is not None else obs.get("confidence"),
+        "rejection_reason": q.get("rejection_reason"),
+        "issues": q.get("issues") or [],
+        "pose": q.get("pose"),
+        "direction": q.get("direction"),
+        "sharpness_score": q.get("sharpness_score"),
+        "identity_provider": q.get("identity_provider"),
+        "face_count": q.get("face_count"),
+        "face_det_score": q.get("face_det_score"),
+        "eye_min_ear": q.get("eye_min_ear"),
+        "eye_blink_score": q.get("eye_blink_score"),
+        "eye_look_down_score": q.get("eye_look_down_score"),
+        "_obs": obs,
+    }
+    cand.update(source_selection.candidate_quality(cand, "primary"))
+    return cand
+
+
 def _build_pair_candidates(observations: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str | None]:
     before = _best_by_view(observations, "before")
     after = _best_by_view(observations, "after")
@@ -218,26 +255,52 @@ def _build_pair_candidates(observations: list[dict[str, Any]]) -> tuple[list[dic
     body_seen = any(obs["body_part"] == "body" for obs in observations)
 
     for slot in candidate_slots:
-        b = before.get(slot)
-        a = after.get(slot)
-        if not b and not a:
-            continue
+        if slot in source_selection.SLOTS:
+            b_cands = [
+                _obs_to_selection_candidate(o, slot)
+                for o in observations
+                if o["phase"] == "before" and o["view"] == slot
+            ]
+            a_cands = [
+                _obs_to_selection_candidate(o, slot)
+                for o in observations
+                if o["phase"] == "after" and o["view"] == slot
+            ]
+            if not b_cands and not a_cands:
+                continue
+            b_cands.sort(key=source_selection.candidate_rank)
+            a_cands.sort(key=source_selection.candidate_rank)
+            sel_b, sel_a, pq = source_selection.select_best_pair(slot, b_cands, a_cands)
+            b = (sel_b or {}).get("_obs") if isinstance(sel_b, dict) else (b_cands[0]["_obs"] if b_cands else None)
+            a = (sel_a or {}).get("_obs") if isinstance(sel_a, dict) else (a_cands[0]["_obs"] if a_cands else None)
+        else:
+            b = before.get(slot)
+            a = after.get(slot)
+            pq = None
+            if not b and not a:
+                continue
         has_pair = b is not None and a is not None
         score = round(((b or {}).get("confidence", 0) + (a or {}).get("confidence", 0)) / 2, 3) if has_pair else 0
         status = "ok" if has_pair and score >= 0.65 else "low_confidence" if has_pair else "missing_pair"
         if status == "ok":
             ok_slots += 1
+        pair_metrics: dict[str, Any] = {
+            "phase_complete": has_pair,
+            "view": slot,
+            "body_part": "body" if body_seen else "face",
+            "needs_vlm": status != "ok",
+            "selection_policy": "source_selection_v1" if slot in source_selection.SLOTS else "confidence",
+        }
+        if isinstance(pq, dict):
+            pair_metrics["selection_score"] = pq.get("score")
+            if isinstance(pq.get("metrics"), dict) and pq["metrics"].get("pose_delta"):
+                pair_metrics["pose_delta"] = pq["metrics"]["pose_delta"]
         pairs.append({
             "slot": slot,
             "before_image_path": b["image_path"] if b else None,
             "after_image_path": a["image_path"] if a else None,
             "score": score,
-            "metrics": {
-                "phase_complete": has_pair,
-                "view": slot,
-                "body_part": "body" if body_seen else "face",
-                "needs_vlm": status != "ok",
-            },
+            "metrics": pair_metrics,
             "status": status,
         })
 

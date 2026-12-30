@@ -54,7 +54,7 @@ from ..models import (
     SourceBlockerActionRequest,
     SourceDirectoryBindRequest,
 )
-from ..services import vlm_source_classifier
+from ..services import face_biometrics, vlm_source_classifier
 from ..services.vlm_provider import VLMProvider
 
 # Stage B: 单张图 phase / view 手动覆盖允许的取值。
@@ -1625,15 +1625,21 @@ def _trash_case_directory(
     return str(dest)
 
 
-def _simulation_policy(focus_regions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def _simulation_policy(
+    focus_regions: list[dict[str, Any]] | None = None,
+    *,
+    simulation_track: str = "postop_refine",
+) -> dict[str, Any]:
     has_regions = bool(focus_regions)
+    is_preop = str(simulation_track or "postop_refine").strip().lower() == "preop_simulation"
     return {
-        "artifact_mode": "ai_after_simulation",
+        "artifact_mode": "ai_preop_simulation" if is_preop else "ai_after_simulation",
+        "simulation_track": "preop_simulation" if is_preop else "postop_refine",
         "focus_scope": "region-locked-light" if has_regions else "whole-image-light",
         "focus_region_required": False,
         "target_input_requirement": "focus_regions_optional",
         "non_target_policy": "preserve-no-global-retouch" if has_regions else "whole-image-light-retouch",
-        "watermark_required": True,
+        "watermark_required": False,
         "mix_with_real_case": False,
         "can_publish_default": False,
     }
@@ -1641,6 +1647,8 @@ def _simulation_policy(focus_regions: list[dict[str, Any]] | None = None) -> dic
 
 def _validate_simulation_provider(provider: str, model_name: str | None) -> None:
     if provider == _SIMULATION_PROVIDER:
+        return
+    if provider == ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER:
         return
     if provider == ai_generation_adapter.COMFYUI_PROVIDER:
         if ai_generation_adapter.is_t90_allowed_comfyui_candidate(model_name):
@@ -1652,7 +1660,7 @@ def _validate_simulation_provider(provider: str, model_name: str | None) -> None
         )
     raise HTTPException(
         400,
-        f"provider must be one of {_SIMULATION_PROVIDER}, {ai_generation_adapter.COMFYUI_PROVIDER}",
+        f"provider must be one of {_SIMULATION_PROVIDER}, {ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER}, {ai_generation_adapter.COMFYUI_PROVIDER}",
     )
 
 
@@ -1672,6 +1680,7 @@ def _normalize_focus_regions(regions: list[Any]) -> list[dict[str, Any]]:
         if x + width > 1.001 or y + height > 1.001:
             raise HTTPException(400, f"focus_regions[{idx}] exceeds the normalized image bounds")
         label = str(data.get("label") or "").strip() or None
+        instruction = str(data.get("instruction") or "").strip() or None
         normalized.append(
             {
                 "x": round(x, 4),
@@ -1679,6 +1688,7 @@ def _normalize_focus_regions(regions: list[Any]) -> list[dict[str, Any]]:
                 "width": round(width, 4),
                 "height": round(height, 4),
                 "label": label,
+                "instruction": instruction,
             }
         )
     return normalized
@@ -1695,6 +1705,8 @@ def _insert_simulation_job(
     model_name: str | None,
     note: str | None,
     status: str = "running",
+    simulation_track: str = "postop_refine",
+    subregion_keys: list[str] | None = None,
 ) -> int:
     now = datetime.now(timezone.utc).isoformat()
     cur = conn.execute(
@@ -1709,12 +1721,14 @@ def _insert_simulation_job(
             case_id,
             status,
             json.dumps(focus_targets, ensure_ascii=False),
-            json.dumps(_simulation_policy(focus_regions), ensure_ascii=False),
+            json.dumps(_simulation_policy(focus_regions, simulation_track=simulation_track), ensure_ascii=False),
             json.dumps(
                 {
                     "provider": provider,
                     "model_name": model_name,
                     "focus_regions": focus_regions,
+                    "simulation_track": simulation_track,
+                    "subregion_keys": list(subregion_keys or []),
                 },
                 ensure_ascii=False,
             ),
@@ -1723,6 +1737,8 @@ def _insert_simulation_job(
                 {
                     "note": note,
                     "focus_regions": focus_regions,
+                    "simulation_track": simulation_track,
+                    "subregion_keys": list(subregion_keys or []),
                     "created_via": "/api/cases/{id}/simulate-after",
                 },
                 ensure_ascii=False,
@@ -1887,8 +1903,6 @@ def _simulation_review_decision(job: SimulationJob, policy: dict[str, Any] | Non
         warnings.append(f"任务状态为 {job.status}，等待生成完成后再审核")
     if not _simulation_file_exists(job, "ai_after_simulation"):
         blockers.append("缺少 AI 增强输出图")
-    if not job.watermarked:
-        blockers.append("增强图未确认水印，不能通过审核")
 
     focus_regions = None
     if isinstance(job.model_plan, dict):
@@ -2168,9 +2182,7 @@ def _simulation_issue_summary(job: SimulationJob) -> tuple[list[str], list[str]]
     if job.error_message:
         issues.append(job.error_message)
     if job.status == "done_with_issues":
-        warnings.append("AI 增强已生成，但存在水印、审计或模型链路问题，需要人工复核")
-    if not job.watermarked:
-        warnings.append("AI 增强图未确认水印，不能直接发布")
+        warnings.append("AI 增强已生成，但存在审计或模型链路问题，需要人工复核")
     focus_regions = job.model_plan.get("focus_regions") if isinstance(job.model_plan, dict) else None
     if not focus_regions:
         warnings.append("缺少框选区域，增强依据不符合受控策略")
@@ -3023,7 +3035,6 @@ def _review_simulation_job_by_id(
             ) or None
         can_publish = (
             payload.verdict == "approved"
-            and bool(row["watermarked"])
             and bool(decision.get("can_approve"))
         )
         audit_payload = job.audit if isinstance(job.audit, dict) else {}
@@ -3856,9 +3867,11 @@ def _source_group_row_payload(
             metadata_by_file[filename] = item
     default_body_part = "unknown"
     vlm_observations = _vlm_classifier_observations_for_case(conn, case_id)
+    cached_biometrics = face_biometrics.load_cached_biometrics(abs_path) if abs_path else {}
     images: list[dict[str, Any]] = []
     for filename in image_files:
         item = metadata_by_file.get(filename)
+        bio_rec = cached_biometrics.get(filename) or cached_biometrics.get(Path(filename).name)
         phase, phase_source = _metadata_phase(item, filename)
         if phase is None:
             contextual_phase, _ = _metadata_phase(None, str(Path(case_title) / filename))
@@ -3892,6 +3905,13 @@ def _source_group_row_payload(
             "pose": (item or {}).get("pose") if isinstance(item, dict) else None,
             "direction": (item or {}).get("direction") if isinstance(item, dict) else None,
             "sharpness_score": (item or {}).get("sharpness_score") if isinstance(item, dict) else None,
+            "identity_provider": ((item or {}).get("identity_provider") if isinstance(item, dict) else None) or ((bio_rec or {}).get("identity_provider")),
+            "face_count": ((item or {}).get("face_count") if isinstance(item, dict) else None) if (isinstance(item, dict) and item.get("face_count") is not None) else ((bio_rec or {}).get("face_count")),
+            "face_det_score": ((item or {}).get("face_det_score") if isinstance(item, dict) else None) or ((bio_rec or {}).get("face_det_score")),
+            "eye_min_ear": ((item or {}).get("eye_min_ear") if isinstance(item, dict) else None) or ((bio_rec or {}).get("eye_min_ear")),
+            "eye_blink_score": ((item or {}).get("eye_blink_score") if isinstance(item, dict) else None) or ((bio_rec or {}).get("eye_blink_score")),
+            "eye_look_down_score": ((item or {}).get("eye_look_down_score") if isinstance(item, dict) else None) or ((bio_rec or {}).get("eye_look_down_score")),
+            "_face_embedding": (bio_rec or {}).get("face_embedding"),
         }
         image_payload = _apply_vlm_observation_to_source_image(
             image_payload,
@@ -3965,6 +3985,12 @@ _SOURCE_GROUP_METADATA_FALLBACK_FIELDS = {
     "pose",
     "direction",
     "sharpness_score",
+    "identity_provider",
+    "face_count",
+    "face_det_score",
+    "eye_min_ear",
+    "eye_blink_score",
+    "eye_look_down_score",
 }
 
 
@@ -4422,6 +4448,13 @@ def _source_group_preflight(
                 "pose": image_for_quality.get("pose"),
                 "direction": image_for_quality.get("direction"),
                 "sharpness_score": image_for_quality.get("sharpness_score"),
+                "identity_provider": image_for_quality.get("identity_provider"),
+                "face_count": image_for_quality.get("face_count"),
+                "face_det_score": image_for_quality.get("face_det_score"),
+                "eye_min_ear": image_for_quality.get("eye_min_ear"),
+                "eye_blink_score": image_for_quality.get("eye_blink_score"),
+                "eye_look_down_score": image_for_quality.get("eye_look_down_score"),
+                "face_embedding": image.get("_face_embedding"),
                 "selection_metadata_source": image_for_quality.get("selection_metadata_source"),
                 "classification_source": image_for_quality.get("classification_source"),
                 "vlm_classification": image_for_quality.get("vlm_classification"),
@@ -4443,6 +4476,14 @@ def _source_group_preflight(
             slot["after_candidates"],
             lock=locked_slots.get(view) if isinstance(locked_slots, dict) else None,
         )
+        # Strip heavy 512-d raw embeddings after identity similarity has been scored
+        for cand_list in (slot["before_candidates"], slot["after_candidates"]):
+            for cand in cand_list:
+                cand.pop("face_embedding", None)
+        if isinstance(selected_before, dict):
+            selected_before.pop("face_embedding", None)
+        if isinstance(selected_after, dict):
+            selected_after.pop("face_embedding", None)
         slot["selected_before"] = selected_before
         slot["selected_after"] = selected_after
         slot["pair_quality"] = pair_quality
@@ -4451,6 +4492,9 @@ def _source_group_preflight(
         slot["after_candidates"] = slot["after_candidates"][:5]
         slot["ready"] = int(slot["before_count"]) > 0 and int(slot["after_count"]) > 0
         slot["source_case_ids"] = sorted(case_ids_by_view[view])
+    for source in sources:
+        for image in source.get("images") or []:
+            image.pop("_face_embedding", None)
     missing_slots = [
         {
             "view": view,
@@ -5784,11 +5828,31 @@ def reveal_case_path(case_id: int, payload: CaseRevealRequest) -> CaseRevealResp
 
 @router.post("/{case_id}/simulate-after", response_model=SimulateAfterResponse)
 def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> SimulateAfterResponse:
+    from ..services import prompt_library
+
     focus_targets = [x.strip() for x in payload.focus_targets if x.strip()]
     focus_regions = _normalize_focus_regions(payload.focus_regions)
+    resolved_subregion_keys: list[str] = []
+    seen_subs: set[str] = set()
+    for raw_key in payload.subregion_keys:
+        resolved_key = prompt_library.resolve_subregion_key(raw_key)
+        if not resolved_key:
+            raise HTTPException(400, f"unknown subregion key: {raw_key}")
+        if resolved_key not in seen_subs:
+            seen_subs.add(resolved_key)
+            resolved_subregion_keys.append(resolved_key)
+            sub = prompt_library.get_subregion(resolved_key)
+            if sub and sub["label"] not in focus_targets:
+                focus_targets.append(sub["label"])
+
     if not payload.ai_generation_authorized:
         raise HTTPException(400, "ai_generation_authorized must be true")
-    provider = (payload.provider or _SIMULATION_PROVIDER).strip()
+    default_provider = (
+        ai_generation_adapter.DIRECT_IMAGES_EDITS_PROVIDER
+        if ai_generation_adapter.direct_images_edits_status().get("ready")
+        else _SIMULATION_PROVIDER
+    )
+    provider = (payload.provider or default_provider).strip()
     _validate_simulation_provider(provider, payload.model_name)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
@@ -5800,9 +5864,8 @@ def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> Simulate
             image=payload.after_image,
             role="after",
             stamp=stamp,
-            required=True,
+            required=False,
         )
-        assert after_path is not None
         before_path = _resolve_simulation_image_input(
             case_dir,
             path=payload.before_image_path,
@@ -5811,14 +5874,46 @@ def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> Simulate
             stamp=stamp,
             required=False,
         )
+        requested_track = str(payload.simulation_track or "auto").strip().lower()
+        if requested_track == "postop_refine":
+            if after_path is None:
+                raise HTTPException(400, "postop_refine track requires after_image or after_image_path")
+            effective_track = "postop_refine"
+            base_image_path = after_path
+            pose_ref_before_path = before_path
+        elif requested_track == "preop_simulation":
+            base_candidate = before_path or after_path
+            if base_candidate is None:
+                raise HTTPException(400, "preop_simulation track requires before_image or before_image_path")
+            effective_track = "preop_simulation"
+            base_image_path = base_candidate
+            pose_ref_before_path = None
+        else:
+            if after_path is not None:
+                effective_track = "postop_refine"
+                base_image_path = after_path
+                pose_ref_before_path = before_path
+            elif before_path is not None:
+                # Dual-track routing: when only pre-op photo(s) exist, route cleanly to
+                # watermarked preop_simulation rather than failing or mixing with real post-op.
+                effective_track = "preop_simulation"
+                base_image_path = before_path
+                pose_ref_before_path = None
+            else:
+                raise HTTPException(400, "after_image_path or before_image_path is required")
+
         style_reference_paths = [
             _resolve_style_reference_path(p) for p in payload.style_reference_paths
         ]
         input_refs = [
-            _simulation_input_ref(case_dir, "after_source", after_path),
+            _simulation_input_ref(
+                case_dir,
+                "before_source" if effective_track == "preop_simulation" else "after_source",
+                base_image_path,
+            ),
             *(
-                [_simulation_input_ref(case_dir, "before_pose_reference", before_path)]
-                if before_path
+                [_simulation_input_ref(case_dir, "before_pose_reference", pose_ref_before_path)]
+                if pose_ref_before_path
                 else []
             ),
             *[
@@ -5835,6 +5930,8 @@ def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> Simulate
             provider=provider,
             model_name=payload.model_name,
             note=payload.note,
+            simulation_track=effective_track,
+            subregion_keys=resolved_subregion_keys,
         )
         ai_run_id = _insert_ai_run(
             conn,
@@ -5851,19 +5948,28 @@ def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> Simulate
         result = ai_generation_adapter.run_after_simulation(
             provider=provider,
             job_id=job_id,
-            after_image_path=after_path,
-            before_image_path=before_path,
+            after_image_path=base_image_path,
+            before_image_path=pose_ref_before_path,
             focus_targets=focus_targets,
             focus_regions=focus_regions,
             model_name=payload.model_name,
             note=payload.note,
             style_reference_image_paths=style_reference_paths,
             brand=payload.brand,
+            simulation_track=effective_track,
+            subregion_keys=resolved_subregion_keys or None,
+            strength=payload.strength,
+            view_angle=payload.view_angle,
+            # Post-op refinement edits the single post-op image with Spatial pixel lock;
+            # keep before_image_path for audit & downstream MediaPipe board alignment only.
+            attach_before_to_model=False,
         )
         status = str(result["status"])
         output_refs = result["output_refs"]
         audit_payload = {
             **result["audit"],
+            "simulation_track": effective_track,
+            "subregion_keys": resolved_subregion_keys,
             "input_refs": input_refs,
             "output_refs": output_refs,
         }

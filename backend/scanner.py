@@ -310,13 +310,55 @@ def rescan_one(conn: sqlite3.Connection, case_id: int) -> dict[str, Any]:
     return {**payload, "last_modified": last_mtime_iso, "case_id": case_id}
 
 
+def resolve_scan_roots(roots: list[Path] | None = None) -> list[Path]:
+    """Resolve scan roots: explicit arg > CASE_WORKBENCH_SCAN_ROOTS env > DEFAULT_ROOTS."""
+    if roots is not None:
+        return roots
+    raw_env = os.environ.get("CASE_WORKBENCH_SCAN_ROOTS", "").strip()
+    if raw_env:
+        parts = [p.strip() for p in re.split(r"[:;\n]+", raw_env) if p.strip()]
+        if parts:
+            return [Path(p).expanduser() for p in parts]
+    return DEFAULT_ROOTS
+
+
+def _ensure_exact_customer(conn: sqlite3.Connection, customer_raw: str | None) -> int | None:
+    """Link or create an exact-match canonical customer row (never fuzzy auto-merges)."""
+    normalized = customer_resolver.normalize(customer_raw or "")
+    if not normalized:
+        return None
+    existing = conn.execute(
+        "SELECT id FROM customers WHERE canonical_name = ?",
+        (normalized,),
+    ).fetchone()
+    if existing:
+        return int(existing["id"])
+    # Also check exact alias match without fuzzy merging
+    for row in conn.execute("SELECT id, aliases_json FROM customers").fetchall():
+        try:
+            aliases = json.loads(row["aliases_json"] or "[]")
+        except (TypeError, ValueError):
+            aliases = []
+        if isinstance(aliases, list) and normalized in [str(a).strip() for a in aliases]:
+            return int(row["id"])
+    now = _now_iso()
+    cur = conn.execute(
+        """
+        INSERT INTO customers (canonical_name, aliases_json, notes, created_at, updated_at)
+        VALUES (?, '[]', NULL, ?, ?)
+        """,
+        (normalized, now, now),
+    )
+    return int(cur.lastrowid) if cur.lastrowid else None
+
+
 def scan(conn: sqlite3.Connection, roots: list[Path] | None = None, mode: str = "incremental") -> dict[str, Any]:
     """Scan all roots and upsert into cases table.
 
     Returns summary dict.
     """
     started = datetime.now(timezone.utc)
-    roots = roots or DEFAULT_ROOTS
+    roots = resolve_scan_roots(roots)
 
     cur = conn.execute(
         "INSERT INTO scans (started_at, root_paths, mode) VALUES (?, ?, ?)",
@@ -334,16 +376,22 @@ def scan(conn: sqlite3.Connection, roots: list[Path] | None = None, mode: str = 
         last_mtime_iso = datetime.fromtimestamp(cand.last_modified, tz=timezone.utc).isoformat()
 
         existing = conn.execute(
-            "SELECT id, last_modified FROM cases WHERE abs_path = ?",
+            "SELECT id, last_modified, customer_id FROM cases WHERE abs_path = ?",
             (abs_path_str,),
         ).fetchone()
 
         if existing and mode == "incremental" and existing["last_modified"] == last_mtime_iso:
+            if existing["customer_id"] is None:
+                customer_raw_inc = extract_customer_raw(cand.abs_path, roots)
+                cid_inc = _ensure_exact_customer(conn, customer_raw_inc)
+                if cid_inc is not None:
+                    conn.execute("UPDATE cases SET customer_id = ? WHERE id = ?", (cid_inc, existing["id"]))
             skipped_count += 1
             continue
 
         category, tier, blocking_codes = infer_category(cand.abs_path, cand.image_files)
         customer_raw = extract_customer_raw(cand.abs_path, roots)
+        customer_id = existing["customer_id"] if (existing and existing["customer_id"] is not None) else _ensure_exact_customer(conn, customer_raw)
         labeled_count = sum(1 for name in cand.image_files if any(tok in name for tok in LABELED_TOKENS))
 
         meta = {
@@ -353,21 +401,21 @@ def scan(conn: sqlite3.Connection, roots: list[Path] | None = None, mode: str = 
 
         if existing:
             conn.execute(
-                """UPDATE cases SET scan_id = ?, customer_raw = ?, category = ?, template_tier = ?,
+                """UPDATE cases SET scan_id = ?, customer_raw = ?, customer_id = ?, category = ?, template_tier = ?,
                        blocking_issues_json = ?, source_count = ?, labeled_count = ?, meta_json = ?,
                        last_modified = ?, indexed_at = ? WHERE id = ?""",
-                (scan_id, customer_raw, category, tier, json.dumps(blocking_codes, ensure_ascii=False),
+                (scan_id, customer_raw, customer_id, category, tier, json.dumps(blocking_codes, ensure_ascii=False),
                  len(cand.image_files), labeled_count, json.dumps(meta, ensure_ascii=False),
                  last_mtime_iso, _now_iso(), existing["id"]),
             )
             updated_count += 1
         else:
             conn.execute(
-                """INSERT INTO cases (scan_id, abs_path, customer_raw, category, template_tier,
+                """INSERT INTO cases (scan_id, abs_path, customer_raw, customer_id, category, template_tier,
                        blocking_issues_json, source_count, labeled_count, meta_json,
                        last_modified, indexed_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (scan_id, abs_path_str, customer_raw, category, tier,
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (scan_id, abs_path_str, customer_raw, customer_id, category, tier,
                  json.dumps(blocking_codes, ensure_ascii=False),
                  len(cand.image_files), labeled_count, json.dumps(meta, ensure_ascii=False),
                  last_mtime_iso, _now_iso()),

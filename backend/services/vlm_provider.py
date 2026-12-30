@@ -28,7 +28,7 @@ OPENAI_PROVIDERS = {"openai", "openai_responses", "openai-compatible", "openai_c
 GEMINI_PROVIDERS = {"gemini", "gemini_generate_content"}
 VERTEX_PROVIDERS = {"vertex", "vertex-ai", "vertex_generate_content_adc", "google-vertex"}
 VALID_PROVIDERS = OPENAI_PROVIDERS | GEMINI_PROVIDERS | VERTEX_PROVIDERS
-TRANSIENT_STATUS_CODES = {429, 500, 502, 503, 504}
+TRANSIENT_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 
 PostJson = Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]]
 TokenProvider = Callable[[], str | None]
@@ -131,6 +131,8 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeo
         ) from exc
     except urllib.error.URLError as exc:
         raise VLMRequestError(str(exc), status_code=None) from exc
+    except TimeoutError as exc:
+        raise VLMRequestError(f"vlm request timed out: {exc}", status_code=408) from exc
     data = json.loads(body)
     return data if isinstance(data, dict) else {}
 
@@ -205,19 +207,37 @@ def _extract_gemini_text(response: dict[str, Any]) -> str:
 
 def _parse_json_object(text: str) -> dict[str, Any]:
     value = str(text or "").strip()
-    if value.startswith("```"):
-        value = value.strip("`").strip()
-        if value.lower().startswith("json"):
-            value = value[4:].strip()
+    if not value:
+        return {}
+    if "```" in value:
+        for chunk in value.split("```"):
+            candidate = chunk.strip()
+            if candidate.lower().startswith("json"):
+                candidate = candidate[4:].strip()
+            if candidate.startswith("{") and candidate.endswith("}"):
+                try:
+                    parsed = json.loads(candidate)
+                    if isinstance(parsed, dict):
+                        return parsed
+                except json.JSONDecodeError:
+                    pass
     try:
         parsed = json.loads(value)
+        if isinstance(parsed, dict):
+            return parsed
     except json.JSONDecodeError:
-        start = value.find("{")
-        end = value.rfind("}")
-        if start < 0 or end <= start:
-            return {}
-        parsed = json.loads(value[start : end + 1])
-    return parsed if isinstance(parsed, dict) else {}
+        pass
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(value):
+        if ch != "{":
+            continue
+        try:
+            obj, _ = decoder.raw_decode(value[idx:])
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            continue
+    return {}
 
 
 def _resolve_env(env: dict[str, str], purpose: str | None, *base_keys: str) -> str:
@@ -749,7 +769,7 @@ class VLMProvider:
             return {
                 "model": config.model,
                 "messages": [{"role": "user", "content": content}],
-                "max_tokens": 800,
+                "max_tokens": self._env_int("VLM_MAX_TOKENS", 1600),
                 "stream": False,
             }
         content: list[dict[str, Any]] = [{"type": "input_text", "text": prompt}]

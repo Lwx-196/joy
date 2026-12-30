@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, Callable
 
 from . import _job_pool, ai_generation_adapter, audit, db, render_executor, render_quality, skill_bridge, source_images, source_selection, stress
+from .services import face_biometrics
 
 DEFAULT_TEMPLATE = "tri-compare"
 DEFAULT_SEMANTIC_JUDGE = "auto"
@@ -517,6 +518,9 @@ def _selection_plan_candidate(candidate: dict[str, Any] | None) -> dict[str, Any
         "arcface_similarity": candidate.get("arcface_similarity"),
         "face_count": candidate.get("face_count"),
         "identity_provider": candidate.get("identity_provider"),
+        "eye_min_ear": candidate.get("eye_min_ear"),
+        "eye_blink_score": candidate.get("eye_blink_score"),
+        "eye_look_down_score": candidate.get("eye_look_down_score"),
     }
 
 
@@ -552,10 +556,12 @@ def _build_render_selection_context(
             if source_images.is_source_image_file(str(item))
         ]
         metadata_by_file = _skill_metadata_by_file(str(source_row.get("skill_image_metadata_json") or ""))
+        cached_biometrics = face_biometrics.load_cached_biometrics(case_dir) if case_dir else {}
         review_states = _image_review_states(meta_json)
         manual_overrides = _fetch_case_image_overrides(conn, case_id)
         for filename in existing_files:
             render_filename = render_names.get((case_id, filename), filename)
+            bio_rec = cached_biometrics.get(filename) or cached_biometrics.get(Path(filename).name) or {}
             state = _state_for_filename(review_states, filename) or {}
             if bool(state.get("render_excluded") or state.get("verdict") == "excluded"):
                 overrides_by_render_name[render_filename] = {"render_excluded": True, "review_verdict": "excluded"}
@@ -608,9 +614,12 @@ def _build_render_selection_context(
                 "identity_similarity": (metadata or {}).get("identity_similarity") if isinstance(metadata, dict) else None,
                 "same_person_similarity": (metadata or {}).get("same_person_similarity") if isinstance(metadata, dict) else None,
                 "arcface_similarity": (metadata or {}).get("arcface_similarity") if isinstance(metadata, dict) else None,
-                "identity_embedding": (metadata or {}).get("identity_embedding") if isinstance(metadata, dict) else None,
-                "face_count": (metadata or {}).get("face_count") if isinstance(metadata, dict) else None,
-                "identity_provider": (metadata or {}).get("identity_provider") if isinstance(metadata, dict) else None,
+                "identity_embedding": ((metadata or {}).get("identity_embedding") if isinstance(metadata, dict) else None) or bio_rec.get("face_embedding"),
+                "face_count": ((metadata or {}).get("face_count") if isinstance(metadata, dict) and metadata.get("face_count") is not None else bio_rec.get("face_count")),
+                "identity_provider": ((metadata or {}).get("identity_provider") if isinstance(metadata, dict) else None) or bio_rec.get("identity_provider"),
+                "eye_min_ear": ((metadata or {}).get("eye_min_ear") if isinstance(metadata, dict) else None) or bio_rec.get("eye_min_ear"),
+                "eye_blink_score": ((metadata or {}).get("eye_blink_score") if isinstance(metadata, dict) else None) or bio_rec.get("eye_blink_score"),
+                "eye_look_down_score": ((metadata or {}).get("eye_look_down_score") if isinstance(metadata, dict) else None) or bio_rec.get("eye_look_down_score"),
                 "selection_metadata_source": (metadata or {}).get("selection_metadata_source") if isinstance(metadata, dict) else None,
             }
             if isinstance(manual_override, dict) and isinstance(manual_override.get("transform"), dict):

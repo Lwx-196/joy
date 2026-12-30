@@ -1,0 +1,2402 @@
+[
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "street_day",
+  "label": "街头白天",
+  "prompt": "outdoors on a real city street during daytime, natural ambient light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "street_night",
+  "label": "街头夜景",
+  "prompt": "outdoors on a city street at night, mixed streetlight/neon lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "coffee_shop",
+  "label": "咖啡店",
+  "prompt": "inside a coffee shop, warm indoor lighting, natural background clutter, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "office",
+  "label": "办公室",
+  "prompt": "inside an office, realistic overhead lighting, desks and monitors in the background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "home",
+  "label": "家里",
+  "prompt": "at home, natural indoor lighting, lived-in environment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "park",
+  "label": "公园",
+  "prompt": "in a park, natural daylight, trees and walkway in the background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "mall",
+  "label": "商场",
+  "prompt": "inside a shopping mall, mixed indoor lighting, people moving in the background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "gym",
+  "label": "健身房",
+  "prompt": "inside a gym, realistic overhead lighting, equipment in the background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "subway",
+  "label": "地铁/通勤",
+  "prompt": "in a subway station or train carriage, fluorescent lighting, candid commute moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "bus_stop",
+  "label": "公交站/路边",
+  "prompt": "waiting at a bus stop on a real street, natural light, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "crosswalk",
+  "label": "斑马线过马路",
+  "prompt": "crossing a crosswalk, candid walking shot, natural light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "riverside",
+  "label": "江边/河边步道",
+  "prompt": "on a riverside walkway, natural light, gentle breeze, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "bookstore",
+  "label": "书店",
+  "prompt": "inside a bookstore, warm mixed lighting, shelves and book covers in the background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "library",
+  "label": "图书馆",
+  "prompt": "inside a library, quiet atmosphere, soft overhead lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "restaurant",
+  "label": "餐厅",
+  "prompt": "inside a casual restaurant, warm lighting, natural table clutter, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "night_market",
+  "label": "夜市",
+  "prompt": "at a night market, lively stalls, mixed neon lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "convenience_store",
+  "label": "便利店",
+  "prompt": "inside a convenience store, bright fluorescent lighting, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "supermarket",
+  "label": "超市",
+  "prompt": "inside a supermarket aisle, bright overhead lighting, shopping context, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "kitchen",
+  "label": "厨房做饭",
+  "prompt": "in a kitchen, natural indoor lighting, cooking prep candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "living_room",
+  "label": "客厅日常",
+  "prompt": "in a living room, lived-in environment, natural indoor lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "balcony",
+  "label": "阳台/窗边",
+  "prompt": "near a window or balcony, soft natural light, casual candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "elevator",
+  "label": "电梯镜子随拍",
+  "prompt": "in an elevator mirror selfie style shot, mixed lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "stairwell",
+  "label": "楼梯间",
+  "prompt": "in a stairwell, realistic ambient light, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "campus",
+  "label": "校园",
+  "prompt": "on a campus walkway, natural daylight, candid lifestyle moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "museum",
+  "label": "美术馆/博物馆",
+  "prompt": "inside a museum or gallery, clean background, soft lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "train_station",
+  "label": "火车站/机场",
+  "prompt": "in a train station or airport, mixed lighting, travel candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "hotel_lobby",
+  "label": "酒店大堂",
+  "prompt": "in a hotel lobby, warm mixed lighting, realistic environment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "hotel_room",
+  "label": "酒店房间",
+  "prompt": "in a hotel room, soft indoor lighting, travel context, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "beach_day",
+  "label": "海边白天",
+  "prompt": "at a beach during daytime, natural sunlight, ocean background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "mountain_hike",
+  "label": "徒步/山景",
+  "prompt": "on a hiking trail with mountain scenery, natural daylight, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "old_street",
+  "label": "老街/巷子",
+  "prompt": "in an old street alley, textured walls, natural light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "rainy_street",
+  "label": "雨天街头",
+  "prompt": "on a rainy street, wet reflections, overcast light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "snowy_street",
+  "label": "雪天街头",
+  "prompt": "on a snowy street, cold natural light, winter atmosphere, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "sunset",
+  "label": "日落黄昏",
+  "prompt": "outdoors at sunset, warm golden hour light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "night_bridge",
+  "label": "夜晚桥上/天桥",
+  "prompt": "on a bridge at night, city lights bokeh in distance (natural optics), handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "rooftop",
+  "label": "天台/楼顶",
+  "prompt": "on a rooftop, city skyline background, natural wind, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "street_food",
+  "label": "路边小吃摊",
+  "prompt": "at a street food stall, warm mixed lighting, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "bar",
+  "label": "小酒吧",
+  "prompt": "inside a small bar, dim warm lighting, realistic ambience, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "club",
+  "label": "夜店/强氛围",
+  "prompt": "inside a club, strong colored lights, energetic ambience, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "concert",
+  "label": "演出/Live现场",
+  "prompt": "at a live concert venue, mixed stage lighting, crowd in background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "festival",
+  "label": "市集/节日活动",
+  "prompt": "at an outdoor festival, lively crowd, natural light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "cafe_outdoor",
+  "label": "户外咖啡座",
+  "prompt": "outdoor cafe seating, natural daylight, casual candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "street_corner",
+  "label": "街角橱窗",
+  "prompt": "near a street storefront window, reflections, natural light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "parking_lot",
+  "label": "停车场",
+  "prompt": "in a parking lot, realistic ambient light, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "car_interior",
+  "label": "车内随拍",
+  "prompt": "inside a car, natural window light, candid moment, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "bike_ride",
+  "label": "骑行路上",
+  "prompt": "during a bike ride, casual lifestyle feel, natural daylight, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "pet_walk",
+  "label": "遛狗/宠物陪伴",
+  "prompt": "walking a pet outdoors, candid moment, natural daylight, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "flower_shop",
+  "label": "花店",
+  "prompt": "inside a flower shop, soft warm lighting, colorful flowers in background, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "atelier",
+  "label": "工作室/手作",
+  "prompt": "in a small creative studio, natural clutter, soft lighting, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "scene",
+  "key": "mirror_home",
+  "label": "家里镜子随拍",
+  "prompt": "mirror selfie at home, soft indoor light, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "casual",
+  "label": "休闲穿搭（基础）",
+  "prompt": "casual everyday outfit"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "commute",
+  "label": "通勤穿搭（基础）",
+  "prompt": "smart casual commute outfit"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "business",
+  "label": "商务正装（基础）",
+  "prompt": "business formal outfit"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "sporty",
+  "label": "运动穿搭（基础）",
+  "prompt": "sporty outfit suitable for workouts"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "date",
+  "label": "约会风格（基础）",
+  "prompt": "date outfit, tasteful and realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "travel",
+  "label": "旅行风格（基础）",
+  "prompt": "travel outfit, practical and comfortable"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "white_tee_jeans",
+  "label": "白T+牛仔裤",
+  "prompt": "plain white t-shirt with blue jeans, simple and realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "hoodie_joggers",
+  "label": "卫衣+运动裤",
+  "prompt": "hoodie with jogger pants, casual streetwear"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "denim_jacket",
+  "label": "牛仔外套",
+  "prompt": "denim jacket layered over a simple top, casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "cardigan",
+  "label": "针织开衫",
+  "prompt": "knit cardigan layered outfit, cozy casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "trench_coat",
+  "label": "风衣通勤",
+  "prompt": "trench coat commute look, realistic fabric texture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "blazer",
+  "label": "西装外套通勤",
+  "prompt": "blazer smart casual commute look"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "shirt_slacks",
+  "label": "衬衫+西裤",
+  "prompt": "button-up shirt with slacks, office-ready"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "polo_chinos",
+  "label": "Polo+卡其裤",
+  "prompt": "polo shirt with chinos, neat casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "sweater",
+  "label": "毛衣叠穿",
+  "prompt": "sweater layered look, realistic knit texture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "turtleneck",
+  "label": "高领打底",
+  "prompt": "turtleneck base layer, minimalist style"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "leather_jacket",
+  "label": "皮衣（强风格）",
+  "prompt": "leather jacket outfit, bold but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "street_oversized",
+  "label": "宽松街头风",
+  "prompt": "oversized streetwear, relaxed silhouette"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "athleisure",
+  "label": "运动休闲（Athleisure）",
+  "prompt": "athleisure outfit, sporty and casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "running_set",
+  "label": "跑步套装",
+  "prompt": "running set, functional sportswear"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "yoga_set",
+  "label": "瑜伽套装",
+  "prompt": "yoga set, clean athletic look"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "tennis",
+  "label": "网球风",
+  "prompt": "tennis-inspired outfit, sporty chic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "golf",
+  "label": "高尔夫风",
+  "prompt": "golf-inspired outfit, neat sporty look"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "summer_dress",
+  "label": "夏日连衣裙",
+  "prompt": "summer dress, light fabric, realistic folds"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "casual_dress",
+  "label": "日常连衣裙",
+  "prompt": "casual everyday dress, not formal"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "suit_full",
+  "label": "全套西装",
+  "prompt": "full suit (jacket and trousers), business formal"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "evening_outfit",
+  "label": "晚间穿搭（强风格）",
+  "prompt": "evening outfit, stylish but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "night_out",
+  "label": "夜生活穿搭（强风格）",
+  "prompt": "night-out outfit, bold colors, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "coat_winter",
+  "label": "冬季大衣",
+  "prompt": "winter coat, realistic fabric texture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "puffer",
+  "label": "羽绒服",
+  "prompt": "puffer jacket, winter street look"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "scarf_layer",
+  "label": "围巾叠穿",
+  "prompt": "scarf layered outfit, realistic texture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "raincoat",
+  "label": "雨衣/雨天穿搭",
+  "prompt": "raincoat outfit, wet-weather realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "workwear",
+  "label": "工装风",
+  "prompt": "workwear style, utility pockets, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "minimal_black",
+  "label": "极简全黑",
+  "prompt": "minimal all-black outfit, clean silhouette"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "minimal_white",
+  "label": "极简浅色系",
+  "prompt": "minimal light-color outfit, clean silhouette"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "korean_clean",
+  "label": "韩系清爽",
+  "prompt": "clean Korean-inspired outfit, natural look"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "japanese_simple",
+  "label": "日系简约",
+  "prompt": "Japanese minimalist casual outfit"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "vintage",
+  "label": "复古风",
+  "prompt": "vintage-inspired outfit, realistic textures"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "boho",
+  "label": "波西米亚",
+  "prompt": "boho outfit, natural fabrics, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "preppy",
+  "label": "学院风",
+  "prompt": "preppy outfit, neat and realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "street_skate",
+  "label": "滑板街头",
+  "prompt": "skate streetwear outfit, relaxed"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "festival_fit",
+  "label": "音乐节穿搭（强风格）",
+  "prompt": "festival outfit, expressive but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "beachwear",
+  "label": "海边穿搭",
+  "prompt": "beachwear, casual, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "outdoor_hike",
+  "label": "户外徒步",
+  "prompt": "outdoor hiking outfit, functional"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "smart_layers",
+  "label": "精致叠穿",
+  "prompt": "smart layered outfit, realistic fabrics"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "casual_layers",
+  "label": "休闲叠穿",
+  "prompt": "casual layered outfit, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "denim_total",
+  "label": "全身牛仔",
+  "prompt": "denim-on-denim outfit, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "skirt_sneakers",
+  "label": "半裙+运动鞋",
+  "prompt": "skirt with sneakers, casual realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "wide_pants",
+  "label": "阔腿裤搭配",
+  "prompt": "wide-leg pants outfit, realistic drape"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "outfit",
+  "key": "shorts",
+  "label": "短裤夏季",
+  "prompt": "summer shorts outfit, casual realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "keep",
+  "label": "保持同款发型（更稳）",
+  "prompt": "keep the same hairstyle as the reference for maximum identity stability"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "short",
+  "label": "短发",
+  "prompt": "short hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "long",
+  "label": "长发",
+  "prompt": "long hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "ponytail",
+  "label": "马尾",
+  "prompt": "ponytail hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "bangs",
+  "label": "刘海",
+  "prompt": "hairstyle with bangs"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "wavy",
+  "label": "微卷",
+  "prompt": "slightly wavy hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "bob",
+  "label": "短波波头",
+  "prompt": "short bob haircut"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "lob",
+  "label": "中长波波（Lob）",
+  "prompt": "long bob (lob) haircut"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "pixie",
+  "label": "超短精灵头（强风格）",
+  "prompt": "pixie cut, very short hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "slick_back",
+  "label": "背头（强风格）",
+  "prompt": "slicked-back hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "side_part",
+  "label": "侧分",
+  "prompt": "side-part hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "middle_part",
+  "label": "中分",
+  "prompt": "middle-part hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "high_ponytail",
+  "label": "高马尾",
+  "prompt": "high ponytail"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "low_ponytail",
+  "label": "低马尾",
+  "prompt": "low ponytail"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "bun",
+  "label": "丸子头",
+  "prompt": "messy bun hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "low_bun",
+  "label": "低丸子头",
+  "prompt": "low bun hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "half_up",
+  "label": "半扎发",
+  "prompt": "half-up hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "braid_simple",
+  "label": "简单编发",
+  "prompt": "simple braid hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "braid_double",
+  "label": "双麻花辫",
+  "prompt": "double braids hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "curly_soft",
+  "label": "柔卷",
+  "prompt": "soft curly hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "curly_big",
+  "label": "大波浪（强风格）",
+  "prompt": "big wavy curls hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "straight_sleek",
+  "label": "顺直长发",
+  "prompt": "sleek straight long hair"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "shoulder_straight",
+  "label": "齐肩顺直",
+  "prompt": "straight shoulder-length hair"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "messy_textured",
+  "label": "微乱纹理感",
+  "prompt": "slightly messy textured hair, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "wet_look",
+  "label": "湿发感（强风格）",
+  "prompt": "wet look hairstyle, styled"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "curtain_bangs",
+  "label": "八字刘海",
+  "prompt": "curtain bangs hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "see_through_bangs",
+  "label": "空气刘海",
+  "prompt": "see-through bangs hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "full_bangs",
+  "label": "厚刘海（强风格）",
+  "prompt": "full bangs hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "updo_neat",
+  "label": "利落盘发",
+  "prompt": "neat updo hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "updo_loose",
+  "label": "慵懒盘发",
+  "prompt": "loose updo hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "short_cropped",
+  "label": "短碎发",
+  "prompt": "short cropped hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "undercut",
+  "label": "Undercut（强风格）",
+  "prompt": "undercut hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "perm_natural",
+  "label": "自然烫",
+  "prompt": "natural perm hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "perm_tight",
+  "label": "小卷（强风格）",
+  "prompt": "tight curly perm hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "hair_clip",
+  "label": "发夹/发饰点缀",
+  "prompt": "simple hair clip accessory, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "headband",
+  "label": "发箍",
+  "prompt": "headband hairstyle, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "cap",
+  "label": "帽子（棒球帽/渔夫帽）",
+  "prompt": "wearing a casual cap or bucket hat, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "beanie",
+  "label": "毛线帽",
+  "prompt": "wearing a beanie, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "hat_wide",
+  "label": "宽檐帽（强风格）",
+  "prompt": "wearing a wide-brim hat, stylish but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "tied_scarf",
+  "label": "头巾/丝巾",
+  "prompt": "wearing a head scarf, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "natural_frizz",
+  "label": "自然毛躁（真实）",
+  "prompt": "slight natural frizz, realistic hair texture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "salon_blowout",
+  "label": "吹风造型（强风格）",
+  "prompt": "salon blowout hairstyle, styled but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "short_wavy",
+  "label": "短发微卷",
+  "prompt": "short wavy hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "shoulder_wavy",
+  "label": "齐肩微卷",
+  "prompt": "shoulder-length wavy hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "long_wavy",
+  "label": "长发微卷",
+  "prompt": "long wavy hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "side_swept",
+  "label": "侧扫刘海",
+  "prompt": "side-swept bangs hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "natural_tuck",
+  "label": "耳后别发",
+  "prompt": "hair tucked behind ears, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "messy_ponytail",
+  "label": "随意马尾（真实）",
+  "prompt": "slightly messy ponytail, realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "braid_fishtail",
+  "label": "鱼骨辫（强风格）",
+  "prompt": "fishtail braid hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "hairstyle",
+  "key": "braid_crown",
+  "label": "皇冠编发（强风格）",
+  "prompt": "crown braid hairstyle"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "neutral",
+  "label": "自然站立",
+  "prompt": "natural relaxed standing pose"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "walking",
+  "label": "走路抓拍",
+  "prompt": "candid walking shot, slight natural motion"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "sitting",
+  "label": "坐姿",
+  "prompt": "sitting pose, natural posture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "look_back",
+  "label": "回头",
+  "prompt": "looking back over the shoulder"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "holding_coffee",
+  "label": "拿咖啡/饮料",
+  "prompt": "holding a coffee cup or drink naturally"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hands_in_pockets",
+  "label": "双手插兜",
+  "prompt": "hands in pockets, relaxed pose"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "one_hand_pocket",
+  "label": "单手插兜",
+  "prompt": "one hand in pocket, casual pose"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "arms_crossed",
+  "label": "双手抱胸",
+  "prompt": "arms crossed, natural expression"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "phone_call",
+  "label": "打电话抓拍",
+  "prompt": "taking a phone call, candid moment"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "texting",
+  "label": "低头回消息",
+  "prompt": "looking at phone while texting, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "selfie",
+  "label": "自拍角度",
+  "prompt": "casual selfie-like framing, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "mirror_selfie",
+  "label": "镜子自拍",
+  "prompt": "mirror selfie, handheld iPhone snapshot"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "lean_wall",
+  "label": "靠墙",
+  "prompt": "leaning against a wall, casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "lean_rail",
+  "label": "靠栏杆",
+  "prompt": "leaning on a railing, casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "stairs_sit",
+  "label": "台阶坐",
+  "prompt": "sitting on steps, natural posture"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "bench_sit",
+  "label": "长椅坐",
+  "prompt": "sitting on a bench, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "turn_head",
+  "label": "转头看镜头",
+  "prompt": "turning head toward camera, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "look_away",
+  "label": "看向远处",
+  "prompt": "looking away into the distance, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "laughing",
+  "label": "笑起来（真实）",
+  "prompt": "natural laugh, candid moment"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "serious",
+  "label": "冷淡表情（强风格）",
+  "prompt": "cool neutral expression, stylish but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "carry_bag",
+  "label": "拎包/背包",
+  "prompt": "carrying a bag naturally"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "shopping_bag",
+  "label": "手提购物袋",
+  "prompt": "holding shopping bags, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "umbrella",
+  "label": "撑伞（雨天）",
+  "prompt": "holding an umbrella, rainy day candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "jacket_over_shoulder",
+  "label": "外套搭肩（强风格）",
+  "prompt": "jacket draped over shoulder, stylish"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "adjust_hair",
+  "label": "整理头发",
+  "prompt": "adjusting hair, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "adjust_glasses",
+  "label": "扶眼镜",
+  "prompt": "adjusting glasses, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "tie_shoelace",
+  "label": "系鞋带",
+  "prompt": "tying shoelaces, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "run_small",
+  "label": "小跑抓拍",
+  "prompt": "light jog candid shot, slight motion blur"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "stretch",
+  "label": "伸懒腰",
+  "prompt": "stretching casually, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "drink_water",
+  "label": "喝水/饮料",
+  "prompt": "drinking water or beverage naturally"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "eat_snack",
+  "label": "吃小吃",
+  "prompt": "eating a snack, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hold_flowers",
+  "label": "拿花束（强风格）",
+  "prompt": "holding a bouquet, stylish but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hold_book",
+  "label": "拿书/阅读",
+  "prompt": "holding a book, reading candid moment"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "write_notes",
+  "label": "写字/做笔记",
+  "prompt": "writing notes, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "laptop_work",
+  "label": "电脑工作",
+  "prompt": "working on a laptop, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "coffee_sip",
+  "label": "抿一口咖啡",
+  "prompt": "taking a sip of coffee, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "window_gaze",
+  "label": "窗边发呆",
+  "prompt": "gazing out of a window, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hold_camera",
+  "label": "拿相机（强风格）",
+  "prompt": "holding a camera as a prop, stylish but realistic"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "take_photo",
+  "label": "拍照抓拍",
+  "prompt": "taking a photo, candid moment"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "headphones",
+  "label": "戴耳机听歌",
+  "prompt": "wearing headphones, listening to music, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hands_on_hips",
+  "label": "叉腰（强风格）",
+  "prompt": "hands on hips, confident pose"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "one_leg_bent",
+  "label": "单腿微屈",
+  "prompt": "one leg slightly bent, casual stance"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "step_forward",
+  "label": "迈步向前",
+  "prompt": "stepping forward, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "spin",
+  "label": "转身瞬间（强风格）",
+  "prompt": "turning/spinning moment, slight motion blur, stylish"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hold_jacket",
+  "label": "手拎外套",
+  "prompt": "holding a jacket, casual"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hold_hat",
+  "label": "手拿帽子",
+  "prompt": "holding a hat, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "sit_floor",
+  "label": "坐地上（强风格）",
+  "prompt": "sitting on the floor, casual stylish"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "lean_table",
+  "label": "靠桌边",
+  "prompt": "leaning on a table, candid"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "hands_together",
+  "label": "双手自然交握",
+  "prompt": "hands together naturally, relaxed"
+ },
+ {
+  "file": "chunks_8574-d33a171d19c15826.js",
+  "type": "second_life_option",
+  "source_tool": "second-life",
+  "category": "pose",
+  "key": "wave",
+  "label": "挥手",
+  "prompt": "waving hand, candid"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-petite-oval",
+  "label": "小巧鹅蛋脸",
+  "description": "轮廓小巧，额颌比例平衡。",
+  "prompt": "只参考整体脸型轮廓：小巧鹅蛋脸，额颌比例平衡，下颌自然收束。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-elongated-oval",
+  "label": "修长椭圆脸",
+  "description": "纵向舒展，轮廓连续流畅。",
+  "prompt": "只参考整体脸型轮廓：修长椭圆脸，纵向舒展，轮廓连续流畅。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-soft-heart",
+  "label": "柔和心形脸",
+  "description": "上庭稍宽，下颌轻柔内收。",
+  "prompt": "只参考整体脸型轮廓：柔和心形脸，上庭稍宽，下颌轻柔内收。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-gentle-square",
+  "label": "柔方脸",
+  "description": "下颌有支撑感，折角圆润。",
+  "prompt": "只参考整体脸型轮廓：柔方脸，下颌有支撑感，折角圆润自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-compact-round",
+  "label": "小圆脸",
+  "description": "纵向紧凑，面颊量感轻盈。",
+  "prompt": "只参考整体脸型轮廓：小圆脸，纵向紧凑，面颊量感轻盈自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-inverted-triangle",
+  "label": "倒三角脸",
+  "description": "颞部舒展，下半脸逐渐收窄。",
+  "prompt": "只参考整体脸型轮廓：倒三角脸，颞部舒展，下半脸逐渐收窄但不尖锐。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-high-cheekbone",
+  "label": "高颧椭圆脸",
+  "description": "颧区结构清楚，外轮廓顺滑。",
+  "prompt": "只参考整体脸型轮廓：高颧椭圆脸，颧区结构清楚，外轮廓顺滑。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-soft-broad-jaw",
+  "label": "柔宽下颌脸",
+  "description": "下颌横向稳定，线条不生硬。",
+  "prompt": "只参考整体脸型轮廓：柔宽下颌脸，横向稳定，线条自然不生硬。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-narrow-lower",
+  "label": "窄下半脸",
+  "description": "面中自然，下半脸轻度收窄。",
+  "prompt": "只参考整体脸型轮廓：窄下半脸，面中自然，下半脸轻度收窄。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-full-mid",
+  "label": "饱满面中脸",
+  "description": "面中量感更足，轮廓亲和。",
+  "prompt": "只参考整体脸型轮廓：饱满面中脸，面颊量感自然，外轮廓亲和。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-long-delicate-chin",
+  "label": "修长下巴脸",
+  "description": "下颌过渡长而柔和，尖度克制。",
+  "prompt": "只参考整体脸型轮廓：下颌过渡修长柔和，下巴尖度克制。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "face",
+  "key": "face-short-rounded-chin",
+  "label": "短圆下巴脸",
+  "description": "下庭紧凑，下巴端点圆润。",
+  "prompt": "只参考整体脸型轮廓：下庭紧凑，下巴端点圆润，保持自然比例。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-korean-straight",
+  "label": "韩系平眉",
+  "description": "眉峰弱化，横向延展清楚。",
+  "prompt": "只参考眉形：韩系平眉，眉峰弱化，横向延展清楚，边缘保留毛流。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-mist-soft",
+  "label": "雾感柔眉",
+  "description": "颜色轻淡，边缘自然虚化。",
+  "prompt": "只参考眉形：雾感柔眉，颜色轻淡，边缘自然虚化但保留真实眉毛。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-natural-wild",
+  "label": "自然野生眉",
+  "description": "毛流存在感强，轮廓不刻板。",
+  "prompt": "只参考眉形：自然野生眉，毛流存在感强，轮廓不刻板。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-meteor",
+  "label": "流星眉",
+  "description": "眉身平稳，眉尾轻提并延伸。",
+  "prompt": "只参考眉形：流星眉，眉身平稳，眉尾轻提并自然延伸。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-gentle-arch",
+  "label": "温柔拱形眉",
+  "description": "弧度连贯，眉峰圆润。",
+  "prompt": "只参考眉形：温柔拱形眉，弧度连贯，眉峰圆润不锐利。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-willow",
+  "label": "柳叶眉",
+  "description": "眉身纤细，弧线舒展。",
+  "prompt": "只参考眉形：柳叶眉，眉身纤细，弧线舒展，眉尾自然收细。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-thick-natural",
+  "label": "浓密自然眉",
+  "description": "整体密度较高，毛流真实。",
+  "prompt": "只参考眉形：浓密自然眉，整体密度较高，保留真实毛流和空隙。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-fine-delicate",
+  "label": "纤细精致眉",
+  "description": "眉身偏细，轮廓干净克制。",
+  "prompt": "只参考眉形：纤细精致眉，眉身偏细，轮廓干净但不画线。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-low-flat",
+  "label": "低位平直眉",
+  "description": "眉眼距离偏近，走向平稳。",
+  "prompt": "只参考眉形：低位平直眉，走向平稳，保持自然眉眼距离。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-clean-angle",
+  "label": "利落折角眉",
+  "description": "眉峰转折明确，眉尾清晰。",
+  "prompt": "只参考眉形：利落折角眉，眉峰转折明确，眉尾清晰但不锋利。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-feathered",
+  "label": "轻羽眉",
+  "description": "眉头向上生长，眉身轻盈。",
+  "prompt": "只参考眉形：轻羽眉，眉头向上生长，眉身轻盈通透。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "brow",
+  "key": "brow-short-arch",
+  "label": "短弧眉",
+  "description": "眉长克制，弧度集中柔和。",
+  "prompt": "只参考眉形：短弧眉，眉长克制，弧度集中但柔和。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-crescent-fold",
+  "label": "月牙双眼皮",
+  "description": "褶皱中段更清楚，两端自然收拢。",
+  "prompt": "只参考眼型与上睑褶皱：月牙双眼皮，中段清楚，两端自然收拢。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-subtle-inner",
+  "label": "轻欧式内双",
+  "description": "褶皱深度克制，眼头保持自然。",
+  "prompt": "只参考上睑褶皱：轻欧式内双，深度克制，眼头保持自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-fan-fold",
+  "label": "开扇双眼皮",
+  "description": "眼头收窄，向外平缓展开。",
+  "prompt": "只参考上睑褶皱：开扇双眼皮，眼头收窄，向外平缓展开。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-parallel-fold",
+  "label": "平行双眼皮",
+  "description": "褶皱与睑缘大致平行，宽度自然。",
+  "prompt": "只参考上睑褶皱：平行双眼皮，与睑缘大致平行，宽度自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-peach-blossom",
+  "label": "桃花眼",
+  "description": "眼形圆润，眼尾弧度柔和。",
+  "prompt": "只参考眼型：桃花眼，眼形圆润，眼尾弧度柔和，不放大眼球。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-soft-downturned",
+  "label": "无辜下垂眼",
+  "description": "眼尾轻降，整体神态柔和。",
+  "prompt": "只参考眼型：眼尾轻微下垂，整体神态柔和，保持原眼距。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-sleek-cat",
+  "label": "利落猫系眼",
+  "description": "眼尾线条上扬，轮廓清晰。",
+  "prompt": "只参考眼型：利落猫系眼，眼尾轻扬，轮廓清晰但不过度拉长。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-soft-fox-v2",
+  "label": "柔狐眼",
+  "description": "眼裂偏长，眼尾柔和提起。",
+  "prompt": "只参考眼型：柔狐眼，眼裂偏长，眼尾柔和提起。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-balanced-almond",
+  "label": "标准杏眼",
+  "description": "眼形饱满均衡，内外眼角协调。",
+  "prompt": "只参考眼型：标准杏眼，眼形饱满均衡，内外眼角协调。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-round-doe",
+  "label": "圆润鹿眼",
+  "description": "纵向开度较大，神态清亮。",
+  "prompt": "只参考眼型：圆润鹿眼，纵向开度较大但保持自然眼球比例。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-narrow-long",
+  "label": "细长眼",
+  "description": "纵向克制，横向线条舒展。",
+  "prompt": "只参考眼型：细长眼，纵向克制，横向线条舒展。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "eyes",
+  "key": "eyes-subtle-upturned",
+  "label": "微挑眼",
+  "description": "眼尾轻挑，整体不过分锐利。",
+  "prompt": "只参考眼型：微挑眼，眼尾轻挑，整体灵动但不过分锐利。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-gentle-lift",
+  "label": "柔直微翘鼻",
+  "description": "鼻背顺直，鼻尖轻度上旋。",
+  "prompt": "只参考鼻型：柔直微翘鼻，鼻背顺直，鼻尖轻度上旋。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-petite-round-tip",
+  "label": "小圆鼻头",
+  "description": "鼻尖小巧圆润，鼻翼自然。",
+  "prompt": "只参考鼻型：小圆鼻头，鼻尖小巧圆润，鼻翼保持自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-narrow-bridge",
+  "label": "窄鼻背",
+  "description": "鼻背宽度克制，线条精简。",
+  "prompt": "只参考鼻型：窄鼻背，宽度克制，线条精简但不做僵硬高鼻。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-soft-low-bridge",
+  "label": "柔和低鼻背",
+  "description": "起点较低，过渡顺滑自然。",
+  "prompt": "只参考鼻型：柔和低鼻背，起点较低，过渡顺滑自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-short-compact",
+  "label": "短巧鼻",
+  "description": "鼻长偏短，整体量感紧凑。",
+  "prompt": "只参考鼻型：短巧鼻，鼻长偏短，整体量感紧凑协调。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-slim-tip",
+  "label": "纤细鼻尖",
+  "description": "鼻尖表现点清楚，边缘柔和。",
+  "prompt": "只参考鼻型：纤细鼻尖，表现点清楚，边缘柔和自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-soft-aquiline",
+  "label": "柔和鹰钩鼻",
+  "description": "侧面鼻背有轻微弧度，辨识度清楚。",
+  "prompt": "只参考鼻型：柔和鹰钩鼻，侧面鼻背有轻微弧度，鼻尖衔接自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-smooth-profile",
+  "label": "流畅直鼻侧面",
+  "description": "鼻额到鼻尖线条平顺。",
+  "prompt": "只参考鼻型：流畅直鼻侧面，鼻额到鼻尖线条平顺。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-upturned-profile",
+  "label": "微翘鼻侧面",
+  "description": "鼻尖轻扬，鼻唇角自然。",
+  "prompt": "只参考鼻型：微翘鼻侧面，鼻尖轻扬，鼻唇角自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-rounded-profile",
+  "label": "圆润鼻尖侧面",
+  "description": "鼻尖圆润，整体不过分突出。",
+  "prompt": "只参考鼻型：圆润鼻尖侧面，整体不过分突出。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-delicate-front",
+  "label": "秀气窄鼻正面",
+  "description": "鼻翼克制，鼻尖结构自然。",
+  "prompt": "只参考鼻型：秀气窄鼻正面，鼻翼克制，鼻尖结构自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "nose",
+  "key": "nose-balanced-broad",
+  "label": "自然宽鼻正面",
+  "description": "鼻翼略宽，比例稳定亲和。",
+  "prompt": "只参考鼻型：自然宽鼻正面，鼻翼略宽，比例稳定亲和。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-soft-m",
+  "label": "柔和M唇",
+  "description": "上唇峰清楚，转折柔和。",
+  "prompt": "只参考唇型：柔和M唇，上唇峰清楚，转折自然柔和。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-cherry",
+  "label": "樱桃唇",
+  "description": "唇宽小巧，中央体积集中。",
+  "prompt": "只参考唇型：樱桃唇，唇宽小巧，中央体积自然集中。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-full-balanced",
+  "label": "均衡饱满唇",
+  "description": "上下唇体积协调，轮廓完整。",
+  "prompt": "只参考唇型：均衡饱满唇，上下唇体积协调，轮廓自然完整。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-thin-delicate",
+  "label": "纤薄唇",
+  "description": "唇体偏薄，唇线轻巧干净。",
+  "prompt": "只参考唇型：纤薄唇，唇体偏薄，唇线轻巧干净。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-subtle-heart",
+  "label": "小爱心唇",
+  "description": "唇峰集中，下唇圆润。",
+  "prompt": "只参考唇型：小爱心唇，唇峰集中，下唇圆润，避免夸张。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-rounded-cupid",
+  "label": "圆弧唇峰",
+  "description": "唇峰弧度圆润，表情柔和。",
+  "prompt": "只参考唇型：圆弧唇峰，唇峰弧度圆润，保持闭口自然表情。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-wide-soft",
+  "label": "舒展宽唇",
+  "description": "横向比例舒展，嘴角线条柔和。",
+  "prompt": "只参考唇型：舒展宽唇，横向比例舒展，嘴角线条柔和。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-compact-small",
+  "label": "精巧小唇",
+  "description": "唇宽较小，轮廓集中精致。",
+  "prompt": "只参考唇型：精巧小唇，唇宽较小，轮廓集中但保持自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-fuller-lower",
+  "label": "丰润下唇",
+  "description": "下唇体积略强，上唇保持克制。",
+  "prompt": "只参考唇型：丰润下唇，下唇体积略强，上唇保持克制。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-fuller-upper",
+  "label": "丰润上唇",
+  "description": "上唇体积略强，唇峰仍清楚。",
+  "prompt": "只参考唇型：丰润上唇，上唇体积略强，唇峰仍清楚自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-modern-flat",
+  "label": "平直时髦唇",
+  "description": "上缘趋平，轮廓简洁现代。",
+  "prompt": "只参考唇型：平直时髦唇，上缘趋平，轮廓简洁自然。"
+ },
+ {
+  "file": "chunks_1440-78a5f75100cd0388.js",
+  "type": "face_sticker_preset",
+  "source_tool": "face-sticker",
+  "category": "lips",
+  "key": "lips-upturned-corners",
+  "label": "轻扬嘴角唇",
+  "description": "嘴角线条微扬，保持中性表情。",
+  "prompt": "只参考唇型：轻扬嘴角唇，嘴角线条微扬，保持中性自然表情。"
+ }
+]
