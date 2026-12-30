@@ -24,6 +24,8 @@ case-workbench.db
 case_workbench.db
 cases.db
 *.db.schema.lock
+*.db-wal
+*.db-shm
 
 # Backend test artifacts
 backend/.pytest_cache/
@@ -31,6 +33,9 @@ backend/.pytest_cache/
 
 # Local AI simulation artifacts
 case-workbench-ai/
+
+# Runtime per-brand uploaded logo store (next to DB_PATH)
+brand-logos/
 
 # Delivery render outputs (large JPGs); only manifests + report are tracked
 delivery/body/
