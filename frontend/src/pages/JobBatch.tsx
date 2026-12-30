@@ -338,7 +338,7 @@ function StatusPill({ status }: { status: AnyStatus }) {
   const { t } = useTranslation("jobBatch");
   const map: Record<AnyStatus, { bg: string; fg: string }> = {
     queued: { bg: "var(--bg-2)", fg: "var(--ink-2)" },
-    running: { bg: "var(--cyan-50, #ECFEFF)", fg: "var(--cyan-ink, #0E7490)" },
+    running: { bg: "var(--cyan-50)", fg: "var(--cyan-ink)" },
     done: { bg: "var(--ok-50, #DCFCE7)", fg: "var(--ok)" },
     done_with_issues: { bg: "var(--amber-50)", fg: "var(--amber-ink)" },
     blocked: { bg: "var(--err-50)", fg: "var(--err)" },

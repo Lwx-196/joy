@@ -1,24 +1,75 @@
 {
   "nav": {
-    "overview": "总览",
-    "cases": "案例",
-    "caseGroups": "整理",
-    "sourceBlockers": "阻断",
-    "customers": "客户",
-    "evaluations": "评估台",
-    "quality": "质检",
+    "overview": "美学展厅",
+    "cases": "案例库",
+    "casesList": "案例列表",
+    "caseGroups": "素材整理",
+    "sourceBlockers": "源图阻断",
+    "customers": "客户档案",
+    "evaluations": "人工评估台",
+    "quality": "出图质检",
+    "tools": "人像实验",
     "dict": "客户字典",
-    "images": "照片"
+    "images": "源图整理",
+    "more": "更多"
+  },
+  "navEn": {
+    "overview": "EXHIBITION",
+    "tools": "PORTRAIT LAB",
+    "cases": "ARCHIVE",
+    "images": "IMAGES",
+    "quality": "AUDIT",
+    "customers": "CLIENTS"
+  },
+  "navGroups": {
+    "overview": "展厅",
+    "studio": "人像实验",
+    "production": "案例生产",
+    "reviewAssets": "质检与资产"
+  },
+  "sidebar": {
+    "collapse": "收起侧栏",
+    "expand": "展开侧栏",
+    "hotkeys": "快捷键 (?)",
+    "brandLabel": "出图品牌"
   },
   "brand": {
-    "title": "案例工作台",
-    "phase": "Phase 1 · 本地索引",
+    "title": "观相美学",
+    "phase": "观相美学 · OPTICAL LAB",
     "selectorTitle": "切换正式出图品牌：决定品牌模板、logo，以及 .case-layout-output/<brand>/ 下的归档目录；不会修改源图",
-    "selectorLabel": "品牌"
+    "selectorLabel": "当前机构",
+    "noneOption": "放空（不显示品牌名）",
+    "nonePopoverTitle": "未指定品牌（已放空）",
+    "noneLogoHint": "当前右上角已放空机构名称与标识。若需按门店上传或切换专属 Logo，请在上方选择具体机构。",
+    "logoBtn": "LOGO",
+    "logoBtnTitle": "查看或手动上传当前品牌 Logo",
+    "logoPopoverTitle": "{{brand}} · 品牌 Logo",
+    "logoSourceBlank": "已放空",
+    "logoSourceCustom": "已自定义",
+    "logoSourceDefault": "默认内置",
+    "logoSourceNone": "未配置",
+    "logoEmpty": "暂无 Logo，请点击下方上传 PNG / JPG / WebP",
+    "logoHint": "推荐透明底 PNG（≤ 10MB），上传后将自动用于该品牌的正式出图与预览。",
+    "logoUpload": "上传 Logo",
+    "logoUploading": "上传中…",
+    "logoReset": "恢复默认",
+    "logoClearCurrent": "清空当前",
+    "logoUploaded": "已更新 {{brand}} 品牌 Logo",
+    "logoResetDone": "已恢复默认 Logo",
+    "logoClearedDone": "已清空当前 Logo",
+    "logoFailed": "Logo 更新失败",
+    "logoHistoryTitle": "历史 Logo",
+    "logoHistoryEmpty": "暂无历史 Logo，上传后将保留于此，可随时切换或删除。",
+    "logoHistoryActive": "当前",
+    "logoHistoryUse": "使用",
+    "logoHistoryDelete": "删除",
+    "logoHistoryDeleteTitle": "删除历史 Logo：{{name}}",
+    "logoHistorySwitched": "已切换为 {{name}}",
+    "logoHistoryDeleted": "已删除历史 Logo：{{name}}"
   },
   "search": {
     "aria": "搜索",
-    "placeholder": "搜索 客户 / 目录 / 备注"
+    "placeholder": "搜索案例 / 客户…"
   },
   "skipLink": "跳到主内容",
   "common": {

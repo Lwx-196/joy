@@ -801,6 +801,10 @@ export default function ImageWorkbench() {
             <Ico name="search" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("header.searchPlaceholder")} />
           </label>
+          <Link to="/source-blockers" className="btn sm ghost" data-testid="link-source-blockers">
+            <Ico name="alert" size={12} />
+            <span>{t("header.sourceBlockersLink")}</span>
+          </Link>
         </div>
 	      </div>
 

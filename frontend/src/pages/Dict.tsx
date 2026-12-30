@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   resolveCandidates,
@@ -166,6 +166,10 @@ export default function Dict() {
             {t("subtitle")}
           </div>
         </div>
+        <Link to="/customers" className="btn sm ghost" data-testid="link-back-customers">
+          <Ico name="arrow-r" size={11} style={{ transform: "rotate(180deg)" }} />
+          <span>{t("backToCustomers")}</span>
+        </Link>
       </div>
 
       <div

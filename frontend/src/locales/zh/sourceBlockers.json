@@ -3,7 +3,8 @@
     "title": "源目录阻断",
     "subtitle": "真实案例源目录、源图不足和术前术后配对阻断队列",
     "refresh": "刷新",
-    "refreshing": "刷新中…"
+    "refreshing": "刷新中…",
+    "backToImages": "返回源图整理"
   },
   "reasons": {
     "all": "全部阻断",

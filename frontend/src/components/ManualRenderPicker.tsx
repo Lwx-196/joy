@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  analyzeCaseImagesVision,
   caseFileUrl,
+  fetchFacialSubregions,
   manualRenderPreviewFileUrl,
   simulationJobFileUrl,
   type FocusRegion,
@@ -11,17 +15,18 @@ import {
   type ManualRenderView,
   type SimulateAfterPayload,
   type SimulationJob,
+  type VisionAnalyzeResponse,
 } from "../api";
 import {
   useCaseSimulationJobs,
   usePrepareManualRenderSources,
   usePreviewManualRender,
-  useReviewSimulationJob,
   useRenderCase,
   usePsImageModelOptions,
   useSimulateCaseAfter,
 } from "../hooks/queries";
 import { Ico } from "./atoms";
+import { BeforeAfterCompare } from "./BeforeAfterCompare";
 
 type SlotKind = "before" | "after";
 type SlotMode = "existing" | "upload";
@@ -276,7 +281,6 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
   const simulateMut = useSimulateCaseAfter();
   const simulationsQ = useCaseSimulationJobs(caseId, 6);
   const modelOptionsQ = usePsImageModelOptions();
-  const reviewMut = useReviewSimulationJob();
   const previewUrlsRef = useRef<Set<string>>(new Set());
   const lastSeedNonceRef = useRef<number | null>(null);
   const [slotsByView, setSlotsByView] = useState<SlotsByView>(() => emptySlotsByView());
@@ -290,8 +294,33 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
   const [dragOver, setDragOver] = useState<SlotKind | null>(null);
   const [focusText, setFocusText] = useState("");
   const [modelName, setModelName] = useState("");
+  const [selectedSubregions, setSelectedSubregions] = useState<string[]>([]);
+  const [simTrack, setSimTrack] = useState<"auto" | "postop_refine" | "preop_simulation">("auto");
+  const [simStrength, setSimStrength] = useState<"light" | "standard" | "strong">("standard");
+  const [showSubregionCatalog, setShowSubregionCatalog] = useState(false);
+  const [visionResult, setVisionResult] = useState<VisionAnalyzeResponse | null>(null);
+  const [pendingSimConfirm, setPendingSimConfirm] = useState(false);
+  const [openCompareJobId, setOpenCompareJobId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const subregionsQ = useQuery({
+    queryKey: ["tool-runs", "subregions"],
+    queryFn: () => fetchFacialSubregions(),
+    staleTime: 300_000,
+  });
+
+  const visionMut = useMutation({
+    mutationFn: () =>
+      analyzeCaseImagesVision({
+        case_id: caseId,
+        on_low_confidence: "confirm",
+        max_subregions: 5,
+      }),
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : String(err));
+    },
+  });
 
   const imageOptions = useMemo(() => [...allImages].sort(), [allImages]);
   const imageNameSet = useMemo(() => new Set(imageOptions), [imageOptions]);
@@ -320,7 +349,8 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
   const activeTransform = transformsByView[view];
   const activeTransformChanged = !isIdentityTransform(activeTransform);
   const activePreview = previewsByView[view];
-  const activeFocusRegions = slotReady(activeSlots.after) ? focusRegionsByView[view] : [];
+  const activeFocusRegions =
+    slotReady(activeSlots.after) || slotReady(activeSlots.before) ? focusRegionsByView[view] : [];
   const readyViews = useMemo(
     () => VIEWS.filter((v) => slotReady(effectiveSlotsByView[v].before) && slotReady(effectiveSlotsByView[v].after)),
     [effectiveSlotsByView],
@@ -334,18 +364,26 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
     () => (selectedRenderViews.includes(view) ? [view, ...selectedRenderViews.filter((v) => v !== view)] : selectedRenderViews),
     [selectedRenderViews, view],
   );
-  const busy = prepareMut.isPending || previewMut.isPending || renderMut.isPending || simulateMut.isPending;
+  const busy = prepareMut.isPending || previewMut.isPending || renderMut.isPending || simulateMut.isPending || visionMut.isPending;
   const canSubmit = selectedRenderViews.length > 0 && missingSelectedViews.length === 0 && !busy;
   const canPreview = slotReady(activeSlots.before) && slotReady(activeSlots.after) && !busy;
-  const hasSimulationTarget = activeFocusRegions.length > 0;
+  const isPreopOnlySimulation = !slotReady(activeSlots.after) && slotReady(activeSlots.before);
+  const visionNeedsConfirm = Boolean(visionResult?.needs_phase_confirm);
+  const effectiveSimTrack: "postop_refine" | "preop_simulation" =
+    simTrack === "postop_refine"
+      ? "postop_refine"
+      : simTrack === "preop_simulation" || isPreopOnlySimulation
+        ? "preop_simulation"
+        : "postop_refine";
   const simulationInputProblem = useMemo(() => {
-    if (!slotReady(activeSlots.after)) return t("manualRender.simAfterRequired");
+    if (visionNeedsConfirm) return t("manualRender.visionConfirmRequired");
+    if (!slotReady(activeSlots.after) && !slotReady(activeSlots.before)) return t("manualRender.simAfterRequired");
     if (modelOptionsQ.isError && modelChoices.length === 0) return t("manualRender.modelLoadFailed");
     if (!selectedModelName) {
       return modelOptionsQ.isLoading ? t("manualRender.modelLoading") : t("manualRender.modelRequired");
     }
     return null;
-  }, [activeSlots.after, modelChoices.length, modelOptionsQ.isError, modelOptionsQ.isLoading, selectedModelName, t]);
+  }, [activeSlots.after, activeSlots.before, modelChoices.length, modelOptionsQ.isError, modelOptionsQ.isLoading, selectedModelName, t, visionNeedsConfirm]);
   const canSimulate = !simulationInputProblem && !busy;
 
   useEffect(() => {
@@ -753,18 +791,18 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
     Pick<SimulateAfterPayload, "after_image_path" | "after_image" | "before_image_path" | "before_image">
   > => {
     const slots = effectiveSlotsByView[view];
-    if (!slotReady(slots.after)) {
+    if (!slotReady(slots.after) && !slotReady(slots.before)) {
       throw new Error(t("manualRender.simAfterRequired"));
     }
-    const afterInput = await toInput(slots.after);
+    const afterInput = slotReady(slots.after) ? await toInput(slots.after) : null;
     const beforeInput = slotReady(slots.before) ? await toInput(slots.before) : null;
     const inputPayload: Pick<
       SimulateAfterPayload,
       "after_image_path" | "after_image" | "before_image_path" | "before_image"
     > = {};
-    if (afterInput.kind === "existing") {
+    if (afterInput?.kind === "existing") {
       inputPayload.after_image_path = afterInput.filename;
-    } else {
+    } else if (afterInput) {
       inputPayload.after_image = afterInput;
     }
     if (beforeInput?.kind === "existing") {
@@ -775,12 +813,58 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
     return inputPayload;
   };
 
+  const runVisionAnalyze = async () => {
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await visionMut.mutateAsync();
+      setVisionResult(res);
+      if (res.workflow_track === "postop_refine" || res.workflow_track === "preop_simulation") {
+        setSimTrack(res.workflow_track);
+      }
+      const nextSubKeys = res.recommended_subregions.map((s) => s.key);
+      if (nextSubKeys.length > 0) {
+        setSelectedSubregions(nextSubKeys);
+        const topStr = res.recommended_subregions[0]?.suggested_strength;
+        if (topStr) setSimStrength(topStr);
+        if (!focusText.trim()) {
+          setFocusText(res.recommended_subregions.map((s) => s.label).join("，"));
+        }
+      }
+      if (res.suggested_before_index !== null) {
+        const bf = res.images.find((im) => im.index === res.suggested_before_index)?.filename;
+        if (bf && imageNameSet.has(bf) && !slotReady(effectiveSlotsByView[view].before)) {
+          selectExisting("before", bf, view);
+        }
+      }
+      if (res.suggested_after_index !== null) {
+        const af = res.images.find((im) => im.index === res.suggested_after_index)?.filename;
+        if (af && imageNameSet.has(af) && !slotReady(effectiveSlotsByView[view].after)) {
+          selectExisting("after", af, view);
+        }
+      }
+      const nextBoxes: FocusRegion[] = res.recommended_subregions
+        .filter((s) => s.bbox !== null)
+        .map((s) => ({
+          ...(s.bbox as { x: number; y: number; width: number; height: number }),
+          label: s.label,
+          instruction: s.issue_evidence,
+        }));
+      if (nextBoxes.length > 0) {
+        setFocusRegionsByView((prev) => ({ ...prev, [view]: nextBoxes }));
+      }
+      setMessage(t("manualRender.visionApplied", { summary: res.overall_summary }));
+    } catch {
+      // handled in mutation onError
+    }
+  };
+
   const runSimulation = async () => {
     setMessage(null);
     setError(null);
+    setPendingSimConfirm(false);
     try {
       if (simulationInputProblem) throw new Error(simulationInputProblem);
-      if (!window.confirm(t("manualRender.simConfirm"))) return;
       const simulationInputs = await buildSimulationInputs();
       const focusRegions = activeFocusRegions.map((region, index) => ({
         ...region,
@@ -792,8 +876,12 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
           ...simulationInputs,
           focus_targets: focusTargets,
           focus_regions: focusRegions,
+          subregion_keys: selectedSubregions,
+          simulation_track: effectiveSimTrack,
+          strength: simStrength,
+          view_angle: view,
           ai_generation_authorized: true,
-          provider: "ps_model_router",
+          provider: "direct_images_edits",
           model_name: selectedModelName.trim(),
           note: "由案例详情页人工整理与出图面板创建",
         },
@@ -803,23 +891,6 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
       } else {
         setMessage(t("manualRender.simDone", { id: result.simulation_job_id, status: result.status }));
       }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const reviewSimulation = async (job: SimulationJob, verdict: "approved" | "needs_recheck" | "rejected") => {
-    const reviewer = window.prompt(t("manualRender.reviewReviewerPrompt"), "doctor");
-    if (!reviewer) return;
-    const note = window.prompt(t("manualRender.reviewNotePrompt"), "") ?? "";
-    try {
-      await reviewMut.mutateAsync({
-        caseId,
-        jobId: job.id,
-        payload: { verdict, reviewer, note },
-      });
-      setMessage(t("manualRender.reviewDone"));
-      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -959,7 +1030,7 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
   return (
     <div
       className="card"
-      style={{ borderColor: "var(--cyan-200)", boxShadow: "0 0 0 3px rgba(8,145,178,.04)" }}
+      style={{ borderColor: "var(--cyan-200)", boxShadow: "0 0 0 3px rgba(13,122,114,.06)" }}
       data-testid="manual-render-picker"
     >
       <div
@@ -1186,24 +1257,183 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
 
         <div className="divider" />
         <div style={{ display: "grid", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
             <div style={{ fontSize: 12, fontWeight: 600, color: "var(--ink-1)" }}>
               {t("manualRender.simTitle")}
             </div>
-            <span
-              className="badge"
-              style={{ background: "var(--amber-50)", color: "var(--amber-ink)", borderColor: "var(--amber-200)" }}
-            >
-              PS model-router
-            </span>
+            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn sm primary"
+                data-testid="case-vision-analyze-btn"
+                disabled={busy}
+                onClick={() => void runVisionAnalyze()}
+              >
+                <Ico name="scan" size={11} />
+                {visionMut.isPending ? t("manualRender.visionAnalyzing") : t("manualRender.visionAnalyzeBtn")}
+              </button>
+              <span
+                className="badge"
+                style={{
+                  background: effectiveSimTrack === "preop_simulation" ? "var(--cyan-50)" : "var(--amber-50)",
+                  color: effectiveSimTrack === "preop_simulation" ? "var(--cyan-ink)" : "var(--amber-ink)",
+                  borderColor: effectiveSimTrack === "preop_simulation" ? "var(--cyan-200)" : "var(--amber-200)",
+                }}
+              >
+                {effectiveSimTrack === "preop_simulation"
+                  ? t("manualRender.visionTrackPreop")
+                  : t("manualRender.visionTrackPostop")}
+              </span>
+            </div>
           </div>
-          <input
-            value={focusText}
-            disabled={busy}
-            onChange={(e) => setFocusText(e.target.value)}
-            placeholder={t("manualRender.focusPlaceholder")}
-            style={{ fontSize: 12 }}
-          />
+
+          {visionResult && (
+            <div
+              data-testid="case-vision-result"
+              style={{
+                display: "grid",
+                gap: 6,
+                padding: 8,
+                borderRadius: 6,
+                border: "1px solid var(--cyan-200)",
+                background: "var(--cyan-50)",
+                fontSize: 11.5,
+              }}
+            >
+              <div style={{ color: "var(--ink-2)" }}>{visionResult.overall_summary}</div>
+              {(() => {
+                const suggestedBefore =
+                  visionResult.suggested_before_index !== null
+                    ? visionResult.images.find((im) => im.index === visionResult.suggested_before_index)?.filename
+                    : undefined;
+                const suggestedAfter =
+                  visionResult.suggested_after_index !== null
+                    ? visionResult.images.find((im) => im.index === visionResult.suggested_after_index)?.filename
+                    : undefined;
+                const curBefore = effectiveSlotsByView[view].before.mode === "existing" ? effectiveSlotsByView[view].before.filename : "";
+                const curAfter = effectiveSlotsByView[view].after.mode === "existing" ? effectiveSlotsByView[view].after.filename : "";
+                const canApplyBefore = Boolean(suggestedBefore && imageNameSet.has(suggestedBefore) && suggestedBefore !== curBefore);
+                const canApplyAfter = Boolean(suggestedAfter && imageNameSet.has(suggestedAfter) && suggestedAfter !== curAfter);
+                if (!canApplyBefore && !canApplyAfter) return null;
+                return (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                    <span style={{ color: "var(--amber-ink)" }}>{t("manualRender.visionSlotsMismatch")}</span>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      data-testid="case-vision-apply-slots-btn"
+                      onClick={() => {
+                        if (suggestedBefore && imageNameSet.has(suggestedBefore)) {
+                          selectExisting("before", suggestedBefore, view);
+                        }
+                        if (suggestedAfter && imageNameSet.has(suggestedAfter)) {
+                          selectExisting("after", suggestedAfter, view);
+                        }
+                      }}
+                    >
+                      {t("manualRender.visionApplySlots")}
+                    </button>
+                  </div>
+                );
+              })()}
+              {visionResult.needs_phase_confirm && (
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-ink)", borderColor: "var(--amber-200)" }}>
+                    {t("manualRender.visionTrackConfirm")}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => {
+                      setSimTrack("postop_refine");
+                      setVisionResult((cur) => (cur ? { ...cur, workflow_track: "postop_refine", needs_phase_confirm: false } : cur));
+                    }}
+                  >
+                    {t("manualRender.visionConfirmPostop")}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm primary"
+                    onClick={() => {
+                      setSimTrack("preop_simulation");
+                      setVisionResult((cur) => (cur ? { ...cur, workflow_track: "preop_simulation", needs_phase_confirm: false } : cur));
+                    }}
+                  >
+                    {t("manualRender.visionConfirmPreop")}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {subregionsQ.data && (
+            <div style={{ display: "grid", gap: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 11.5, color: "var(--ink-2)", fontWeight: 600 }}>
+                  {t("manualRender.visionSubregionsLabel", { count: selectedSubregions.length })}
+                </span>
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => setShowSubregionCatalog((v) => !v)}
+                >
+                  {showSubregionCatalog ? t("manualRender.visionCollapseAll") : t("manualRender.visionExpandAll")}
+                </button>
+              </div>
+              {(selectedSubregions.length > 0 || showSubregionCatalog) && (
+                <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                  {(showSubregionCatalog
+                    ? subregionsQ.data.items
+                    : subregionsQ.data.items.filter((it) => selectedSubregions.includes(it.key))
+                  ).map((sub) => {
+                    const active = selectedSubregions.includes(sub.key);
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        className={`tool-center-chip${active ? " active" : ""}`}
+                        style={{ fontSize: 11, padding: "2px 8px" }}
+                        title={`${sub.boundary_anchor}\n${sub.forbidden_drift}`}
+                        onClick={() =>
+                          setSelectedSubregions((prev) =>
+                            prev.includes(sub.key) ? prev.filter((k) => k !== sub.key) : [...prev, sub.key]
+                          )
+                        }
+                      >
+                        {sub.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6 }}>
+            <input
+              value={focusText}
+              disabled={busy}
+              onChange={(e) => setFocusText(e.target.value)}
+              placeholder={t("manualRender.focusPlaceholder")}
+              style={{ fontSize: 12 }}
+            />
+            <select
+              value={simStrength}
+              disabled={busy}
+              aria-label={t("manualRender.visionStrengthLabel")}
+              onChange={(e) => setSimStrength(e.target.value as "light" | "standard" | "strong")}
+              style={{ fontSize: 12 }}
+            >
+              <option value="light">{t("manualRender.visionStrengthLight")}</option>
+              <option value="standard">{t("manualRender.visionStrengthStandard")}</option>
+              <option value="strong">{t("manualRender.visionStrengthStrong")}</option>
+            </select>
+          </div>
+          {isPreopOnlySimulation && (
+            <div className="manual-sim-hint" style={{ color: "var(--cyan-ink)" }}>
+              {t("manualRender.simPreopTrackHint")}
+            </div>
+          )}
           <div
             className="manual-sim-hint"
             style={{ color: simulationInputProblem ? "var(--amber-ink)" : undefined }}
@@ -1233,17 +1463,42 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
               </option>
             ))}
           </select>
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button
-              type="button"
-              className="btn sm amber"
-              onClick={runSimulation}
-              disabled={!canSimulate}
-              title={simulationInputProblem ?? t("manualRender.simTitle")}
-            >
-              <Ico name="scan" size={11} />
-              {simulateMut.isPending ? t("manualRender.simWorking") : t("manualRender.simButton")}
-            </button>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+            {pendingSimConfirm ? (
+              <>
+                <span style={{ fontSize: 11.5, color: "var(--amber-ink)" }}>{t("manualRender.simConfirm")}</span>
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => setPendingSimConfirm(false)}
+                  disabled={simulateMut.isPending}
+                >
+                  {t("manualRender.simCancelInline")}
+                </button>
+                <button
+                  type="button"
+                  className="btn sm amber"
+                  data-testid="case-sim-confirm-btn"
+                  onClick={() => void runSimulation()}
+                  disabled={!canSimulate}
+                >
+                  <Ico name="check" size={11} />
+                  {simulateMut.isPending ? t("manualRender.simWorking") : t("manualRender.simConfirmInline")}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="btn sm amber"
+                data-testid="case-sim-trigger-btn"
+                onClick={() => setPendingSimConfirm(true)}
+                disabled={!canSimulate}
+                title={simulationInputProblem ?? t("manualRender.simTitle")}
+              >
+                <Ico name="scan" size={11} />
+                {simulateMut.isPending ? t("manualRender.simWorking") : t("manualRender.simButton")}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1339,7 +1594,37 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
                     >
                       {job.focus_targets.join("，") || "—"}
                     </div>
-                    <SimulationFileLinks caseId={caseId} job={job} />
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      <SimulationFileLinks caseId={caseId} job={job} />
+                      {imageFile && simulationFile(job, "original_after") && (
+                        <button
+                          type="button"
+                          className="btn sm ghost"
+                          onClick={() => setOpenCompareJobId((cur) => (cur === job.id ? null : job.id))}
+                        >
+                          <Ico name="eye" size={11} />
+                          <span>{openCompareJobId === job.id ? t("manualRender.simCompareHide") : t("manualRender.simCompareToggle")}</span>
+                        </button>
+                      )}
+                    </div>
+                    {openCompareJobId === job.id && imageFile && simulationFile(job, "original_after") && (
+                      <BeforeAfterCompare
+                        beforeUrl={simulationJobFileUrl(caseId, job.id, "original_after")}
+                        afterUrl={simulationJobFileUrl(caseId, job.id, "ai_after_simulation")}
+                        beforeLabel={t("manualRender.simCompareBefore")}
+                        afterLabel={t("manualRender.simCompareAfter")}
+                        downloadFilename={`case-${caseId}-sim-${job.id}.jpg`}
+                        labels={{
+                          sliderMode: t("manualRender.simCompareSlider"),
+                          sideBySideMode: t("manualRender.simCompareSide"),
+                          zoom: t("manualRender.simCompareZoom"),
+                          download: t("manualRender.simCompareDownload"),
+                          close: t("manualRender.simCompareClose"),
+                          resetZoom: t("manualRender.simCompareReset"),
+                          sliderAria: t("manualRender.simCompareAria"),
+                        }}
+                      />
+                    )}
                     {decisionReasons.length > 0 && (
                       <div style={{ fontSize: 11, color: "var(--ink-3)" }}>
                         {decisionReasons.slice(0, 2).join("；")}
@@ -1350,31 +1635,14 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
                     )}
                     {job.status !== "failed" && (
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button
-                          type="button"
+                        <Link
+                          to="/quality?kind=simulation"
                           className="btn sm"
-                          onClick={() => reviewSimulation(job, "approved")}
-                          disabled={reviewMut.isPending || job.status === "running" || job.review_decision?.can_approve === false}
-                          title={job.review_decision?.can_approve === false ? "存在硬性拒绝项，不能审核通过" : undefined}
+                          data-testid="case-sim-go-quality"
                         >
-                          {t("manualRender.reviewApprove")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm"
-                          onClick={() => reviewSimulation(job, "needs_recheck")}
-                          disabled={reviewMut.isPending || job.status === "running"}
-                        >
-                          {t("manualRender.reviewRecheck")}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn sm danger"
-                          onClick={() => reviewSimulation(job, "rejected")}
-                          disabled={reviewMut.isPending || job.status === "running"}
-                        >
-                          {t("manualRender.reviewReject")}
-                        </button>
+                          <Ico name="eye" size={11} />
+                          <span>{t("manualRender.goQualityReview")}</span>
+                        </Link>
                       </div>
                     )}
                   </div>

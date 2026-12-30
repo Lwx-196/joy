@@ -109,7 +109,8 @@
     "searchPlaceholder": "Search case / file / body part",
     "closureContext": "From case #{{caseId}} classification closure",
     "closureCount": "{{count}} pending",
-    "returnPreflight": "Back to detail to refresh preflight"
+    "returnPreflight": "Back to detail to refresh preflight",
+    "sourceBlockersLink": "Source blockers"
   },
   "taskQueues": {
     "title": "Cross-case classification pipeline",

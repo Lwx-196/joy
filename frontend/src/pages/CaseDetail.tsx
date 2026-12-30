@@ -2180,7 +2180,7 @@ export default function CaseDetail() {
           {/* Manual edit card */}
           <div
             className="card"
-            style={{ borderColor: "var(--cyan-200)", boxShadow: "0 0 0 3px rgba(8,145,178,.04)" }}
+            style={{ borderColor: "var(--cyan-200)", boxShadow: "0 0 0 3px rgba(13,122,114,.06)" }}
           >
             <div
               className="card-h"

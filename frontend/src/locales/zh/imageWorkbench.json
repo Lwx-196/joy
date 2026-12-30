@@ -101,7 +101,7 @@
   },
   "header": {
     "casePlaceholder": "全部",
-    "caseLabel": "Case",
+    "caseLabel": "案例",
     "queueLabel": "队列",
     "phaseLabel": "阶段",
     "viewLabel": "角度",
@@ -109,7 +109,8 @@
     "searchPlaceholder": "搜索案例 / 文件 / 部位",
     "closureContext": "来自 case #{{caseId}} 的分类阻断闭环",
     "closureCount": "{{count}} 张待处理",
-    "returnPreflight": "返回详情刷新预检"
+    "returnPreflight": "返回详情刷新预检",
+    "sourceBlockersLink": "源目录阻断"
   },
   "taskQueues": {
     "title": "跨案例分类生产线",
@@ -222,7 +223,7 @@
     "renderExcluded": "排除 {{count}}",
     "needsRepick": "需换片 {{count}}",
     "copiedReview": "补图待确认 {{count}}",
-    "blockedCase": "阻断 case {{count}}"
+    "blockedCase": "阻断案例 {{count}}"
   },
   "manualAngleAssist": {
     "title": "人工判角辅助",
@@ -298,7 +299,7 @@
     "apply": "应用",
     "confirmHighConfidence": "确认高置信 {{count}}",
     "confirmHighConfidenceTitle": "已选图片里没有达到 0.85 且阶段/角度明确的建议",
-    "transferTargetPlaceholder": "复制到 case ID",
+    "transferTargetPlaceholder": "复制到案例 ID",
     "transferNotePlaceholder": "复制备注",
     "copyProcessing": "复制中…",
     "copySupplement": "复制补图"

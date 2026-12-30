@@ -91,6 +91,8 @@
     "loading": "加载统一质检报表中…",
     "loadError": "统一质检报表加载失败",
     "title": "统一质检报表",
+    "collapseTitle": "统一质检报表与阻断排行",
+    "collapseHint": "展开查看交付基线、分类阻断与 root cause",
     "metaPrefix": "交付基线优先",
     "metaPolicy": "策略 {{name}} v{{version}}",
     "metaCommitUnknown": "unknown",
@@ -179,6 +181,8 @@
     "loading": "加载 AI 审核策略中…",
     "loadError": "AI 审核策略加载失败",
     "title": "AI 增强审核策略",
+    "collapseTitle": "AI 增强审核策略（高级阈值校准）",
+    "collapseHint": "展开调整 9 项像素变化阈值与策略回放",
     "defaultUpdated": "默认策略",
     "preview": "预览影响",
     "previewing": "预览中…",
@@ -255,7 +259,7 @@
     "diffRatio": " / 8%+：{{ratio}}%",
     "diffNa": "—",
     "standalone": "独立 AI 增强任务",
-    "approveTitleNoApprove": "AI 增强图需要有成品图、水印、框选区域，并且没有硬性拒绝项",
+    "approveTitleNoApprove": "AI 增强图需要有成品图、框选区域，并且没有硬性拒绝项",
     "kindBadge": "AI 增强"
   },
   "simulationFiles": {

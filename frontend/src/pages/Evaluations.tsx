@@ -115,7 +115,7 @@ export default function Evaluations() {
   const renderRecentCount = recentRenderQ.data?.items.length ?? 0;
 
   return (
-    <div className="page" style={{ padding: 24 }}>
+    <div className="page" style={{ padding: 24, height: "100%", overflowY: "auto" }}>
       <header style={{ marginBottom: 18 }}>
         <h1 className="page-title" style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{t("title")}</h1>
         <p

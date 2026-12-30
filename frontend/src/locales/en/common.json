@@ -1,24 +1,75 @@
 {
   "nav": {
-    "overview": "Overview",
+    "overview": "Exhibition",
     "cases": "Cases",
+    "casesList": "Case List",
     "caseGroups": "Organize",
     "sourceBlockers": "Blockers",
-    "customers": "Customers",
+    "customers": "Clients",
     "evaluations": "Evaluations",
-    "quality": "QA",
-    "dict": "Customer Dictionary",
-    "images": "Images"
+    "quality": "Quality Audit",
+    "tools": "Portrait Lab",
+    "dict": "Client Dict",
+    "images": "Source Images",
+    "more": "More"
+  },
+  "navEn": {
+    "overview": "EXHIBITION",
+    "tools": "PORTRAIT LAB",
+    "cases": "ARCHIVE",
+    "images": "IMAGES",
+    "quality": "AUDIT",
+    "customers": "CLIENTS"
+  },
+  "navGroups": {
+    "overview": "Exhibition",
+    "studio": "Portrait Lab",
+    "production": "Production",
+    "reviewAssets": "Audit & Assets"
+  },
+  "sidebar": {
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "hotkeys": "Hotkeys (?)",
+    "brandLabel": "Output Brand"
   },
   "brand": {
-    "title": "Case Workbench",
-    "phase": "Phase 1 · Local Index",
+    "title": "VISURA Aesthetics",
+    "phase": "VISURA · OPTICAL LAB",
     "selectorTitle": "Switch the final render brand: controls the brand template, logo, and .case-layout-output/<brand>/ archive directory. Source images are not changed.",
-    "selectorLabel": "Brand"
+    "selectorLabel": "Clinic Brand",
+    "noneOption": "Blank (Hide Brand Name)",
+    "nonePopoverTitle": "No Brand Selected (Blank)",
+    "noneLogoHint": "Top-right brand name is currently blank. Pick a clinic brand above if you want to upload or switch its custom logo.",
+    "logoBtn": "LOGO",
+    "logoBtnTitle": "View or upload custom logo for this brand",
+    "logoPopoverTitle": "{{brand}} · Brand Logo",
+    "logoSourceBlank": "Blank",
+    "logoSourceCustom": "Custom",
+    "logoSourceDefault": "Built-in",
+    "logoSourceNone": "Not Set",
+    "logoEmpty": "No logo set yet. Upload a PNG / JPG / WebP below.",
+    "logoHint": "Transparent PNG recommended (≤ 10MB); applied to formal renders and previews for this brand.",
+    "logoUpload": "Upload Logo",
+    "logoUploading": "Uploading…",
+    "logoReset": "Reset Default",
+    "logoClearCurrent": "Clear Active",
+    "logoUploaded": "Updated {{brand}} logo",
+    "logoResetDone": "Reverted to built-in logo",
+    "logoClearedDone": "Cleared active logo",
+    "logoFailed": "Logo update failed",
+    "logoHistoryTitle": "Logo History",
+    "logoHistoryEmpty": "No uploaded logos yet. Uploaded files stay here for switching or deletion.",
+    "logoHistoryActive": "Active",
+    "logoHistoryUse": "Use",
+    "logoHistoryDelete": "Delete",
+    "logoHistoryDeleteTitle": "Delete historical logo: {{name}}",
+    "logoHistorySwitched": "Switched to {{name}}",
+    "logoHistoryDeleted": "Deleted historical logo: {{name}}"
   },
   "search": {
     "aria": "Search",
-    "placeholder": "Search customers / directories / notes"
+    "placeholder": "Search cases…"
   },
   "skipLink": "Skip to main content",
   "common": {

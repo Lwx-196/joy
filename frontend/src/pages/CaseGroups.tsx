@@ -8,7 +8,6 @@ import {
   useConfirmCaseGroup,
   useRenderCaseGroup,
   useRescanCaseGroups,
-  useSimulateCaseGroupAfter,
 } from "../hooks/queries";
 import { useBrand } from "../lib/brand-context";
 import { Ico } from "../components/atoms";
@@ -31,7 +30,6 @@ export default function CaseGroups() {
   const rescanMut = useRescanCaseGroups();
   const confirmMut = useConfirmCaseGroup();
   const renderMut = useRenderCaseGroup();
-  const simulateMut = useSimulateCaseGroupAfter();
   const brand = useBrand();
 
   const statusLabel = (s: string) => {
@@ -48,36 +46,6 @@ export default function CaseGroups() {
 
   const diagnosis = diagnosisQ.data ?? null;
   const group = diagnosis?.group ?? groups.find((g) => g.id === selected) ?? null;
-
-  const runSimulation = () => {
-    if (!group) return;
-    const raw = window.prompt(t("simulate.promptTargets"));
-    if (!raw) return;
-    const focus_targets = raw.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean);
-    simulateMut.mutate(
-      {
-        groupId: group.id,
-        payload: {
-          focus_targets,
-          ai_generation_authorized: true,
-          provider: "ps_model_router",
-          note: t("simulate.note"),
-        },
-      },
-      {
-        onSuccess: (data) => {
-          window.alert(
-            data.error_message
-              ? t("simulate.successBlocked", { message: data.error_message })
-              : t("simulate.successCreated"),
-          );
-        },
-        onError: (err) => {
-          window.alert(err instanceof Error ? err.message : t("simulate.failed"));
-        },
-      },
-    );
-  };
 
   return (
     <div style={{ height: "100%", display: "grid", gridTemplateRows: "auto 1fr", overflow: "hidden" }}>
@@ -163,10 +131,6 @@ export default function CaseGroups() {
                     <button className="btn sm primary" onClick={() => renderMut.mutate({ groupId: group.id, payload: { brand, template: "tri-compare", semantic_judge: "auto" } })}>
                       <Ico name="image" size={11} />
                       {t("actions.renderByDiagnosis")}
-                    </button>
-                    <button className="btn sm danger" onClick={runSimulation}>
-                      <Ico name="edit" size={11} />
-                      {t("actions.simulate")}
                     </button>
                   </div>
                 </div>

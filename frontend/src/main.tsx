@@ -6,6 +6,7 @@ import App from "./App";
 import { BrandProvider } from "./lib/brand-context";
 import "./i18n";
 import "./index.css";
+import "./styles/lanlanli.css";
 
 // Single QueryClient for the whole app.
 // staleTime defaults are tuned per-query in src/hooks/queries.ts;

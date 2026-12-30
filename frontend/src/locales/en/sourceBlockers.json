@@ -3,7 +3,8 @@
     "title": "Source blockers",
     "subtitle": "Queue of real-case directories with source/before/after pairing issues",
     "refresh": "Refresh",
-    "refreshing": "Refreshing…"
+    "refreshing": "Refreshing…",
+    "backToImages": "Back to source images"
   },
   "reasons": {
     "all": "All blockers",

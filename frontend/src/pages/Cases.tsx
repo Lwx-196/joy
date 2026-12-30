@@ -440,28 +440,6 @@ export default function Cases() {
             <Ico name="copy" size={12} />
             {t("headerActions.importCsv")}
           </button>
-          <button
-            type="button"
-            className="btn sm ghost"
-            disabled
-            aria-disabled="true"
-            title={t("headerActions.comingSoon")}
-            style={{ opacity: 0.55, cursor: "not-allowed" }}
-          >
-            <Ico name="copy" size={12} />
-            {t("headerActions.exportCsv")}
-          </button>
-          <button
-            type="button"
-            className="btn sm"
-            disabled
-            aria-disabled="true"
-            title={t("headerActions.comingSoon")}
-            style={{ opacity: 0.55, cursor: "not-allowed" }}
-          >
-            <Ico name="filter" size={12} />
-            {t("headerActions.columnSettings")}
-          </button>
         </div>
       </div>
 
@@ -642,7 +620,7 @@ export default function Cases() {
               <span className="sep"></span>
               <button
                 className="btn"
-                style={{ background: "var(--cyan-100, #ECFEFF)", color: "var(--cyan-ink, #0E7490)" }}
+                style={{ background: "var(--cyan-100)", color: "var(--cyan-ink)" }}
                 onClick={() => void renderSelectedCases()}
                 disabled={batchRenderMut.isPending || previewRenderMut.isPending}
               >

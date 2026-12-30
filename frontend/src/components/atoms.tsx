@@ -5,8 +5,8 @@ import { CATEGORY_LABEL, TIER_LABEL, type Category, type ReviewStatus } from "..
 type IcoName =
   | "search" | "scan" | "refresh" | "plus" | "check" | "x" | "edit" | "recheck"
   | "alert" | "copy" | "link" | "user" | "users" | "folder" | "image" | "dot"
-  | "arrow" | "arrow-r" | "down" | "filter" | "tag" | "list" | "merge" | "eye"
-  | "flag" | "home" | "database" | "book" | "split";
+  | "arrow" | "arrow-r" | "down" | "download" | "filter" | "tag" | "list" | "merge" | "eye"
+  | "flag" | "home" | "database" | "book" | "split" | "sparkles" | "sidebar" | "help" | "sliders";
 
 interface IcoProps {
   name: IcoName;
@@ -49,6 +49,7 @@ export function Ico({ name, size = 14, stroke = 1.6, style, className }: IcoProp
     case "arrow":    return (<svg {...common}><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>);
     case "arrow-r":  return (<svg {...common}><path d="m9 18 6-6-6-6"/></svg>);
     case "down":     return (<svg {...common}><path d="m6 9 6 6 6-6"/></svg>);
+    case "download": return (<svg {...common}><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>);
     case "filter":   return (<svg {...common}><path d="M3 5h18l-7 9v6l-4-2v-4z"/></svg>);
     case "tag":      return (<svg {...common}><path d="M20.6 13.4 12 22l-9-9V3h10z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>);
     case "list":     return (<svg {...common}><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>);
@@ -59,6 +60,10 @@ export function Ico({ name, size = 14, stroke = 1.6, style, className }: IcoProp
     case "database": return (<svg {...common}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 11v6c0 1.7 4 3 9 3s9-1.3 9-3v-6"/></svg>);
     case "book":     return (<svg {...common}><path d="M4 19V5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h13"/></svg>);
     case "split":    return (<svg {...common}><path d="M4 4v6a4 4 0 0 0 4 4h8a4 4 0 0 1 4 4v2"/><path d="M16 8 20 4l-4-4M16 4h4"/></svg>);
+    case "sparkles": return (<svg {...common}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 3v3M20.5 4.5h-3M5 17v2.5M6.25 18.25h-2.5"/></svg>);
+    case "sidebar":  return (<svg {...common}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>);
+    case "help":     return (<svg {...common}><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 3.6"/><path d="M12 17h.01"/></svg>);
+    case "sliders":  return (<svg {...common}><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>);
     default: return null;
   }
 }

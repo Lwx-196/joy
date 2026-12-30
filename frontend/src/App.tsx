@@ -15,6 +15,7 @@ const CustomerDetail = lazy(() => import("./pages/CustomerDetail"));
 const Dict = lazy(() => import("./pages/Dict"));
 const Evaluations = lazy(() => import("./pages/Evaluations"));
 const QualityReview = lazy(() => import("./pages/QualityReview"));
+const ToolCenter = lazy(() => import("./pages/ToolCenter"));
 const JobBatch = lazy(() => import("./pages/JobBatch"));
 
 /** Permanent redirect from the legacy /render/batches/:batchId path to the
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="dict" element={<Dict />} />
           <Route path="evaluations" element={<Evaluations />} />
           <Route path="quality" element={<QualityReview />} />
+          <Route path="tools" element={<ToolCenter />} />
           <Route path="jobs/batches/:batchId" element={<JobBatch />} />
           <Route
             path="render/batches/:batchId"

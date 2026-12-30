@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   type AiReviewPolicy,
@@ -202,7 +202,17 @@ function decisionTone(decision: SimulationJob["review_decision"] | undefined) {
 
 export default function QualityReview() {
   const t = useT();
-  const [kind, setKind] = useState<QueueKind>("render");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialKind: QueueKind = searchParams.get("kind") === "simulation" ? "simulation" : "render";
+  const [kind, setKindState] = useState<QueueKind>(initialKind);
+  const setKind = (next: QueueKind) => {
+    setKindState(next);
+    setSearchParams((sp) => {
+      if (next === "simulation") sp.set("kind", "simulation");
+      else sp.delete("kind");
+      return sp;
+    }, { replace: true });
+  };
   const [renderStatus, setRenderStatus] = useState<RenderQualityQueueStatus>("review_required");
   const [simStatus, setSimStatus] = useState<SimulationQualityQueueStatus>("review_required");
   const [simRecommendation, setSimRecommendation] = useState<SimulationRecommendationFilter>(null);
@@ -476,31 +486,6 @@ export default function QualityReview() {
           </div>
         )}
 
-        <QualityReportPanel
-          loading={reportQ.isLoading}
-          error={reportQ.isError}
-          data={reportQ.data}
-          blockerGroups={blockerQueueQ.data?.case_groups ?? []}
-          blockerLoading={blockerQueueQ.isLoading}
-          onRefresh={() => reportQ.refetch()}
-          refreshing={reportQ.isFetching}
-          onDrillRender={drillRender}
-          onDrillSimulation={drillSimulation}
-          onDrillRootCause={drillRootCause}
-        />
-
-        <AiPolicyPanel
-          loading={policyQ.isLoading}
-          error={policyQ.isError}
-          draft={policyDraft}
-          saving={policyMut.isPending}
-          previewing={policyPreviewMut.isPending}
-          preview={policyPreviewMut.data ?? null}
-          onChange={setPolicyOverride}
-          onPreview={previewPolicy}
-          onSave={savePolicy}
-        />
-
         {kind === "render" ? (
           <RenderQueue
             loading={renderQ.isLoading}
@@ -518,6 +503,49 @@ export default function QualityReview() {
             onReview={reviewSimulationJob}
           />
         )}
+
+        <details className="card" data-testid="quality-report-details">
+          <summary
+            className="card-h"
+            style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+          >
+            <span className="t" style={{ fontWeight: 600 }}>{t("report.collapseTitle")}</span>
+            <span className="meta" style={{ fontSize: 12, color: "var(--ink-3)" }}>{t("report.collapseHint")}</span>
+          </summary>
+          <QualityReportPanel
+            loading={reportQ.isLoading}
+            error={reportQ.isError}
+            data={reportQ.data}
+            blockerGroups={blockerQueueQ.data?.case_groups ?? []}
+            blockerLoading={blockerQueueQ.isLoading}
+            onRefresh={() => reportQ.refetch()}
+            refreshing={reportQ.isFetching}
+            onDrillRender={drillRender}
+            onDrillSimulation={drillSimulation}
+            onDrillRootCause={drillRootCause}
+          />
+        </details>
+
+        <details className="card" data-testid="quality-policy-details">
+          <summary
+            className="card-h"
+            style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+          >
+            <span className="t" style={{ fontWeight: 600 }}>{t("policyPanel.collapseTitle")}</span>
+            <span className="meta" style={{ fontSize: 12, color: "var(--ink-3)" }}>{t("policyPanel.collapseHint")}</span>
+          </summary>
+          <AiPolicyPanel
+            loading={policyQ.isLoading}
+            error={policyQ.isError}
+            draft={policyDraft}
+            saving={policyMut.isPending}
+            previewing={policyPreviewMut.isPending}
+            preview={policyPreviewMut.data ?? null}
+            onChange={setPolicyOverride}
+            onPreview={previewPolicy}
+            onSave={savePolicy}
+          />
+        </details>
       </main>
     </div>
   );
@@ -610,7 +638,7 @@ function QualityReportPanel({
   const naLabel = t("report.metricNa");
 
   return (
-    <section className="card">
+    <div>
       <div className="card-b" style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <div>
@@ -690,7 +718,7 @@ function QualityReportPanel({
           </div>
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -878,7 +906,7 @@ function AiPolicyPanel({
     ? new Date(draft.updated_at).toLocaleString("zh-CN", { hour12: false })
     : t("policyPanel.defaultUpdated");
   return (
-    <section className="card">
+    <div>
       <div className="card-b" style={{ display: "grid", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
           <div>
@@ -913,7 +941,7 @@ function AiPolicyPanel({
         </div>
         {preview && <PolicyPreviewPanel preview={preview} />}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -1187,7 +1215,7 @@ function SimulationQualityItem({
   const imageFile = simulationFile(job, "ai_after_simulation");
   const diff = differenceMetrics(job);
   const previewable = !!imageFile && job.status !== "failed";
-  const canApprove = item.reviewable && previewable && job.watermarked && decision.can_approve !== false;
+  const canApprove = item.reviewable && previewable && decision.can_approve !== false;
   const firstIssues = item.issue_summary;
   const firstWarnings = item.warning_summary;
   const decisionReasons = [
@@ -1238,7 +1266,7 @@ function SimulationQualityItem({
             </span>
             <span className="badge">{t("simItem.kindBadge")}</span>
             <span className="badge">{modelName(t, job)}</span>
-            <span className="badge">{job.watermarked ? t("simItem.watermarked") : t("simItem.noWatermark")}</span>
+            {job.watermarked && <span className="badge">{t("simItem.watermarked")}</span>}
             <span className="badge">{job.can_publish ? t("simItem.publishable") : t("simItem.notPublishable")}</span>
             <span className="badge" style={{ background: decisionUi.bg, color: decisionUi.ink, borderColor: decisionUi.border }}>
               {decision.label ?? t("simItem.decisionPlaceholder")}

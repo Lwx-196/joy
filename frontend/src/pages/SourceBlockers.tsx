@@ -94,10 +94,16 @@ export default function SourceBlockers() {
           </h1>
           <div className="page-sub">{t("header.subtitle")}</div>
         </div>
-        <button className="btn sm" onClick={() => blockersQ.refetch()} disabled={blockersQ.isFetching}>
-          <Ico name="refresh" size={12} />
-          {blockersQ.isFetching ? t("header.refreshing") : t("header.refresh")}
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Link to="/images" className="btn sm ghost" data-testid="link-back-images">
+            <Ico name="arrow-r" size={11} style={{ transform: "rotate(180deg)" }} />
+            <span>{t("header.backToImages")}</span>
+          </Link>
+          <button className="btn sm" onClick={() => blockersQ.refetch()} disabled={blockersQ.isFetching}>
+            <Ico name="refresh" size={12} />
+            {blockersQ.isFetching ? t("header.refreshing") : t("header.refresh")}
+          </button>
+        </div>
       </div>
 
       <div

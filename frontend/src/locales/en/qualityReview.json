@@ -91,6 +91,8 @@
     "loading": "Loading unified quality report…",
     "loadError": "Failed to load unified quality report",
     "title": "Unified quality report",
+    "collapseTitle": "Unified quality report & root causes",
+    "collapseHint": "Expand for delivery baseline, blockers & root causes",
     "metaPrefix": "Delivery baseline first",
     "metaPolicy": "Policy {{name}} v{{version}}",
     "metaCommitUnknown": "unknown",
@@ -179,6 +181,8 @@
     "loading": "Loading AI review policy…",
     "loadError": "Failed to load AI review policy",
     "title": "AI enhancement review policy",
+    "collapseTitle": "AI enhancement policy (advanced thresholds)",
+    "collapseHint": "Expand to tune 9 pixel-delta thresholds & replay",
     "defaultUpdated": "Default policy",
     "preview": "Preview impact",
     "previewing": "Previewing…",
@@ -255,7 +259,7 @@
     "diffRatio": " / 8%+: {{ratio}}%",
     "diffNa": "—",
     "standalone": "Standalone AI enhancement task",
-    "approveTitleNoApprove": "AI enhancement requires final image, watermark, selection region, and no hard rejections",
+    "approveTitleNoApprove": "AI enhancement requires final image, selection region, and no hard rejections",
     "kindBadge": "AI enhancement"
   },
   "simulationFiles": {

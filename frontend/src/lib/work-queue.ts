@@ -107,7 +107,7 @@ export function deriveLanes(cases: CaseSummary[]): LaneDef[] {
       total,
       label: "等审核确认",
       desc: "已分配但未完成 · 续做",
-      route: "/cases?review=pending",
+      route: "/cases?review_status=pending",
       tone: "ok",
     },
   ];

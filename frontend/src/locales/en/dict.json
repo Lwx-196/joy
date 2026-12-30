@@ -1,6 +1,7 @@
 {
   "title": "Customer Dictionary",
   "subtitle": "Normalize raw customer names from directory paths into canonical customers · the dictionary is the single source of truth for case ↔ customer binding",
+  "backToCustomers": "Back to clients",
   "banner": {
     "title": "{{cases}} unbound cases / {{groups}} raw names",
     "subtitle": "These cases won't appear in 'Customers' / 'Customer Detail' and can't use customer-level workflows. Normalize them soon.",

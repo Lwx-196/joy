@@ -801,6 +801,7 @@ export interface FocusRegion {
   width: number;
   height: number;
   label?: string | null;
+  instruction?: string | null;
 }
 
 export interface ManualRenderSourcesPayload {
@@ -857,8 +858,12 @@ export interface SimulateAfterPayload {
   before_image?: ManualRenderImageInput | null;
   focus_targets: string[];
   focus_regions: FocusRegion[];
+  subregion_keys?: string[];
+  simulation_track?: "auto" | "postop_refine" | "preop_simulation";
+  strength?: "light" | "standard" | "strong" | null;
+  view_angle?: string | null;
   ai_generation_authorized: boolean;
-  provider?: "ps_model_router";
+  provider?: "ps_model_router" | "direct_images_edits";
   model_name?: string | null;
   note?: string | null;
 }
@@ -2407,3 +2412,604 @@ export const fetchRecentRenderEvaluations = (brand?: string, limit = 20) =>
 
 export const undoEvaluation = (id: number) =>
   api.post<Evaluation>(`/api/evaluations/${id}/undo`).then((r) => r.data);
+
+/* ===== Tool Center (case-less image tools) ===== */
+
+export interface ToolCatalogItem {
+  key: string;
+  name: string;
+  description: string;
+  provider: string;
+  brand: string;
+  default_focus_targets: string[];
+  requires_after_image?: boolean;
+  requires_regions: boolean;
+  supports_regions: boolean;
+  supports_region_instructions: boolean;
+  supports_mask: boolean;
+  supports_reference_images?: boolean;
+  max_reference_images?: number;
+  supports_real_skin_mode?: boolean;
+  mode?: string;
+  allowed_providers: string[];
+}
+
+export interface ToolProviderStatus {
+  provider: string;
+  ready: boolean;
+  status: string;
+  reason: string;
+  model: string;
+  recommended_models?: string[];
+  fallback_models?: string[];
+  base_url: string;
+  endpoint: string;
+  edits_endpoint?: string;
+  api_key_configured: boolean;
+  api_key_required: boolean;
+  is_local: boolean;
+  timeout_sec: number;
+  max_retries?: number;
+}
+
+export interface ToolCatalogResponse {
+  tools: ToolCatalogItem[];
+  providers: Record<string, ToolProviderStatus>;
+}
+
+export interface SingleAreaPart {
+  key: string;
+  label: string;
+  hint: string;
+  placeholder: string;
+  instruction: string;
+}
+
+export interface SingleAreaOption {
+  key: string;
+  label: string;
+  prompt: string;
+}
+
+export interface StickerPreset {
+  category: string;
+  key: string;
+  label: string;
+  description: string;
+  prompt: string;
+}
+
+export interface SecondLifeOption {
+  category: string;
+  key: string;
+  label: string;
+  prompt: string;
+}
+
+export interface FacialZoneMeta {
+  key: string;
+  label: string;
+  en_label: string;
+  order: number;
+}
+
+export interface FacialSubregionItem {
+  key: string;
+  parent_zone: string;
+  label: string;
+  aliases: string[];
+  hint: string;
+  placeholder: string;
+  boundary_anchor: string;
+  forbidden_drift: string;
+  postop_refine_action: string;
+  preop_sim_action: string;
+  anti_artifact_guard: string;
+}
+
+export interface FacialSubregionsTaxonomy {
+  version: string;
+  zones: FacialZoneMeta[];
+  items: FacialSubregionItem[];
+  by_zone: Record<string, FacialSubregionItem[]>;
+  count: number;
+}
+
+export interface AiModelModeDef {
+  key: string;
+  label: string;
+  desc: string;
+}
+
+export interface AiModelPresets {
+  modes: AiModelModeDef[];
+  genders: string[];
+  ages: string[];
+  body_types: string[];
+  change_levels: string[];
+  positions: string[];
+  gestures: string[];
+  default_image_req: string;
+  default_scene_req: string;
+}
+
+export interface AllToolPresetsResponse {
+  single_area: {
+    parts: SingleAreaPart[];
+    views: SingleAreaOption[];
+    strengths: SingleAreaOption[];
+    subregions?: FacialSubregionsTaxonomy;
+  };
+  subregions?: FacialSubregionsTaxonomy;
+  stickers: StickerPreset[];
+  stickers_by_category: Record<string, StickerPreset[]>;
+  second_life: Record<string, SecondLifeOption[]>;
+  prevsim: {
+    stages: { key: string; label: string; description?: string }[];
+    improvement_levels: { key: string; label: string }[];
+  };
+  ai_model?: AiModelPresets;
+  counts: {
+    parts: number;
+    subregions?: number;
+    zones?: number;
+    views: number;
+    strengths: number;
+    stickers: number;
+    second_life: number;
+    presets_total: number;
+  };
+}
+
+export interface ToolSelectionInput {
+  key: string;
+  label?: string;
+  note?: string | null;
+}
+
+export type ToolReferenceImageInput =
+  | {
+      kind: "upload";
+      upload_name: string;
+      data_url: string;
+      role?: string | null;
+    }
+  | {
+      kind: "tool_run";
+      source_run_id: number;
+      source_kind?: string | null;
+      upload_name?: string | null;
+      role?: string | null;
+    };
+
+export interface ToolRunCreatePayload {
+  tool: string;
+  after_image?: ManualRenderImageInput | null;
+  before_image?: ManualRenderImageInput | null;
+  mask_image?: ManualRenderImageInput | null;
+  focus_targets?: string[];
+  focus_regions?: FocusRegion[];
+  provider?: string | null;
+  model_name?: string | null;
+  note?: string | null;
+  ai_generation_authorized: boolean;
+  async_mode?: boolean;
+  preset_keys?: string[];
+  sticker_keys?: string[];
+  selections?: ToolSelectionInput[];
+  subregion_keys?: string[];
+  simulation_track?: "auto" | "postop_refine" | "preop_simulation";
+  view_angle?: string | null;
+  strength?: string | null;
+  global_note?: string | null;
+  prompt_override?: string | null;
+  reference_images?: ToolReferenceImageInput[];
+  scene?: string | null;
+  outfit?: string | null;
+  hairstyle?: string | null;
+  pose?: string | null;
+  prompt?: string | null;
+  real_skin_mode?: boolean;
+  style_mode?: string | null;
+  angle?: string | null;
+  shot?: string | null;
+  bystanders?: string | null;
+  project?: string | null;
+  improvement_level?: string | null;
+  stages?: string[];
+  before_prompt?: string | null;
+  during_prompt?: string | null;
+  after_prompt?: string | null;
+  lock_face?: boolean;
+  subject_profile?: Record<string, string>;
+  ai_model_mode?: string | null;
+  ai_model_params?: Record<string, string>;
+}
+
+export interface ToolRunOutputRef {
+  kind: string;
+  path?: string;
+  url?: string;
+  stage?: string;
+  watermarked?: boolean;
+}
+
+export interface ToolRunProgress {
+  phase?: string;
+  completed_stages?: number;
+  total_stages?: number;
+  stage_states?: Record<string, string>;
+  elapsed_ms?: number;
+  message?: string;
+  updated_at?: string;
+}
+
+export interface ToolRunRecord {
+  id: number;
+  tool: string;
+  status: string;
+  provider: string | null;
+  model_name: string | null;
+  focus_targets: string[];
+  focus_regions: FocusRegion[];
+  preset_keys: string[];
+  sticker_keys: string[];
+  selections: ToolSelectionInput[];
+  view_angle: string | null;
+  strength: string | null;
+  global_note: string | null;
+  prompt_override: string | null;
+  scene: string | null;
+  outfit: string | null;
+  hairstyle: string | null;
+  pose: string | null;
+  ai_model_mode?: string | null;
+  ai_model_params?: Record<string, string>;
+  output_refs: ToolRunOutputRef[];
+  audit: Record<string, unknown>;
+  progress?: ToolRunProgress;
+  error_message: string | null;
+  watermarked: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export const fetchToolCatalog = () =>
+  api.get<ToolCatalogResponse>("/api/tool-runs/catalog").then((r) => r.data);
+
+export const fetchAllToolPresets = () =>
+  api.get<AllToolPresetsResponse>("/api/tool-runs/presets").then((r) => r.data);
+
+export const fetchToolRuns = (limit = 30) =>
+  api
+    .get<ToolRunRecord[]>("/api/tool-runs", { params: { limit } })
+    .then((r) => r.data);
+
+export const fetchToolRun = (runId: number) =>
+  api.get<ToolRunRecord>(`/api/tool-runs/${runId}`).then((r) => r.data);
+
+export const createToolRun = (payload: ToolRunCreatePayload) =>
+  api
+    .post<ToolRunRecord>("/api/tool-runs", payload, {
+      params: payload.async_mode ? { async_mode: true } : undefined,
+      timeout: payload.async_mode ? 30_000 : 240_000,
+    })
+    .then((r) => r.data);
+
+export interface UpstreamImageModelsResponse {
+  ready: boolean;
+  source: "upstream_live" | "curated_fallback";
+  cached: boolean;
+  base_url: string;
+  default_edit_model: string;
+  default_generation_model: string;
+  curated_models: string[];
+  live_image_models: string[];
+  live_total_count: number;
+  error?: string | null;
+}
+
+export const fetchToolUpstreamModels = (refresh = false) =>
+  api
+    .get<UpstreamImageModelsResponse>("/api/tool-runs/models", { params: { refresh } })
+    .then((r) => r.data);
+
+export const cancelToolRun = (runId: number) =>
+  api.post<ToolRunRecord>(`/api/tool-runs/${runId}/cancel`).then((r) => r.data);
+
+export const deleteToolRun = (runId: number) =>
+  api.delete<{ deleted: boolean; id: number }>(`/api/tool-runs/${runId}`).then((r) => r.data);
+
+export interface VisionAnalyzeImageInput {
+  filename: string;
+  data_url: string;
+  hint_phase?: "before" | "after" | "intraop" | null;
+}
+
+export interface VisionAnalyzeRequest {
+  case_id?: number | null;
+  images?: VisionAnalyzeImageInput[];
+  project_hint?: string | null;
+  on_low_confidence?: "confirm" | "fallback_preop";
+  max_subregions?: number;
+}
+
+export interface VisionAnalyzedImage {
+  index: number;
+  filename: string;
+  phase: "before" | "after" | "intraop" | "uncertain";
+  view: string;
+  confidence: number;
+  source: string;
+  evidence: string;
+  exif_datetime?: string | null;
+  vlm_predicted_phase?: string | null;
+  vlm_confidence?: number | null;
+}
+
+export interface VisionRecommendedSubregion {
+  key: string;
+  parent_zone: string;
+  label: string;
+  issue_evidence: string;
+  suggested_strength: "light" | "standard" | "strong";
+  bbox: { x: number; y: number; width: number; height: number } | null;
+  boundary_anchor: string;
+  forbidden_drift: string;
+  anti_artifact_guard: string;
+  action_prompt: string;
+}
+
+export interface VisionAnalyzeResponse {
+  case_id?: number | null;
+  workflow_track: "postop_refine" | "preop_simulation" | "needs_phase_confirm";
+  track_reason: string;
+  confidence: number;
+  confidence_threshold: number;
+  needs_phase_confirm: boolean;
+  low_confidence_fallback: boolean;
+  suggested_before_index: number | null;
+  suggested_after_index: number | null;
+  images: VisionAnalyzedImage[];
+  recommended_subregions: VisionRecommendedSubregion[];
+  dropped_invalid_subregions: string[];
+  overall_summary: string;
+  provider: string;
+  model_name: string;
+  provider_source?: string | null;
+  duration_ms: number;
+}
+
+export const fetchFacialSubregions = (zone?: string) =>
+  api
+    .get<FacialSubregionsTaxonomy>("/api/tool-runs/subregions", {
+      params: zone ? { zone } : undefined,
+    })
+    .then((r) => r.data);
+
+export const analyzeCaseImagesVision = (payload: VisionAnalyzeRequest) =>
+  api
+    .post<VisionAnalyzeResponse>("/api/vision/analyze-case-images", payload, {
+      timeout: 90_000,
+    })
+    .then((r) => r.data);
+
+export const retryToolRun = (runId: number, asyncMode = true) =>
+  api
+    .post<ToolRunRecord>(`/api/tool-runs/${runId}/retry`, null, {
+      params: { async_mode: asyncMode },
+      timeout: asyncMode ? 30_000 : 240_000,
+    })
+    .then((r) => r.data);
+
+export const toolRunFileUrl = (runId: number, kind: string) =>
+  `/api/tool-runs/${runId}/file?kind=${encodeURIComponent(kind)}`;
+
+export interface BrandLogoHistoryItem {
+  id: string;
+  filename: string;
+  logo_url: string;
+  uploaded_at: string;
+  size_bytes: number;
+  is_active: boolean;
+}
+
+export interface BrandLogoInfo {
+  brand: Brand;
+  label: string;
+  source: "custom" | "default" | "none";
+  has_custom_logo: boolean;
+  has_default_logo: boolean;
+  active_logo_id: string | null;
+  filename: string | null;
+  logo_url: string | null;
+  updated_at: string | null;
+  history: BrandLogoHistoryItem[];
+}
+
+export const fetchBrandLogos = () =>
+  api.get<{ brands: BrandLogoInfo[] }>("/api/brands/logos").then((r) => r.data.brands);
+
+export const uploadBrandLogo = (
+  brand: Brand,
+  payload: { filename?: string; data_url: string }
+) =>
+  api.post<BrandLogoInfo>(`/api/brands/${encodeURIComponent(brand)}/logo`, payload).then((r) => r.data);
+
+export const deleteBrandLogo = (brand: Brand) =>
+  api.delete<BrandLogoInfo>(`/api/brands/${encodeURIComponent(brand)}/logo`).then((r) => r.data);
+
+export const activateBrandLogoHistory = (brand: Brand, logoId: string) =>
+  api
+    .post<BrandLogoInfo>(`/api/brands/${encodeURIComponent(brand)}/logo/history/${encodeURIComponent(logoId)}/activate`)
+    .then((r) => r.data);
+
+export const deleteBrandLogoHistory = (brand: Brand, logoId: string) =>
+  api
+    .delete<BrandLogoInfo>(`/api/brands/${encodeURIComponent(brand)}/logo/history/${encodeURIComponent(logoId)}`)
+    .then((r) => r.data);
+
+export interface VideoToolCatalogItem {
+  key: string;
+  name: string;
+  description: string;
+  provider: string;
+  requires_reference_image: boolean;
+  requires_motion_video: boolean;
+  max_reference_images: number;
+  default_prompt: string;
+  supports_motion_presets: boolean;
+}
+
+export interface VideoProviderStatus {
+  provider: string;
+  ready: boolean;
+  status: string;
+  reason: string;
+  model: string;
+  recommended_models: string[];
+  base_url?: string;
+  endpoint?: string;
+  api_key_configured?: boolean;
+  api_key_required?: boolean;
+  launch_url?: string;
+  mode?: string;
+  billing_note?: string;
+  supports_secondary_edit?: boolean;
+  timeout_sec?: number;
+  poll_interval_sec?: number;
+}
+
+export interface VideoMotionPreset {
+  key: string;
+  label: string;
+  prompt: string;
+}
+
+export interface VideoCatalogResponse {
+  default_provider?: string;
+  tools: VideoToolCatalogItem[];
+  presets: {
+    micro_motion: VideoMotionPreset[];
+    secondary_edit_presets?: VideoMotionPreset[];
+    default_negative_prompt: string;
+    durations: number[];
+    aspect_ratios: string[];
+    resolutions: string[];
+  };
+  providers: Record<string, VideoProviderStatus>;
+}
+
+export interface VideoReferenceAssetInput {
+  kind: "upload" | "url" | "tool_run";
+  upload_name?: string | null;
+  data_url?: string | null;
+  url?: string | null;
+  role?: string | null;
+  source_run_id?: number | null;
+  source_kind?: string | null;
+}
+
+export interface VideoRunCreatePayload {
+  tool: string;
+  provider?: string | null;
+  prompt?: string | null;
+  negative_prompt?: string | null;
+  model_name?: string | null;
+  duration_sec?: number;
+  aspect_ratio?: "9:16" | "16:9" | "1:1";
+  resolution?: "720p" | "1080p";
+  motion_preset?: string | null;
+  reference_images?: VideoReferenceAssetInput[];
+  motion_video?: VideoReferenceAssetInput | null;
+  global_note?: string | null;
+  ai_generation_authorized: boolean;
+  async_mode?: boolean;
+}
+
+export interface VideoRunOutputRef {
+  kind: string;
+  path?: string;
+  url?: string;
+}
+
+export interface VideoRunRecord {
+  id: number;
+  tool: string;
+  status: string;
+  provider: string | null;
+  model_name: string | null;
+  upstream_task_id: string | null;
+  prompt: string;
+  negative_prompt: string | null;
+  duration_sec: number | null;
+  aspect_ratio: string | null;
+  resolution: string | null;
+  output_refs: VideoRunOutputRef[];
+  audit: Record<string, unknown>;
+  progress?: { phase?: string; pct?: number; message?: string; updated_at?: string };
+  error_message: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export const fetchVideoCatalog = () =>
+  api.get<VideoCatalogResponse>("/api/video-runs/catalog").then((r) => r.data);
+
+export const fetchVideoRuns = (limit = 20) =>
+  api.get<VideoRunRecord[]>("/api/video-runs", { params: { limit } }).then((r) => r.data);
+
+export const fetchVideoRun = (runId: number) =>
+  api.get<VideoRunRecord>(`/api/video-runs/${runId}`).then((r) => r.data);
+
+export const createVideoRun = (payload: VideoRunCreatePayload) =>
+  api
+    .post<VideoRunRecord>("/api/video-runs", payload, {
+      params: { async_mode: payload.async_mode !== false },
+      timeout: 30_000,
+    })
+    .then((r) => r.data);
+
+export const syncVideoRun = (runId: number) =>
+  api.post<VideoRunRecord>(`/api/video-runs/${runId}/sync`, null, { timeout: 60_000 }).then((r) => r.data);
+
+export const attachVideoRunOutput = (
+  runId: number,
+  payload: {
+    upload_name: string;
+    data_url: string;
+    external_url?: string | null;
+    revision_note?: string | null;
+  }
+) =>
+  api
+    .post<VideoRunRecord>(`/api/video-runs/${runId}/attach-video`, payload, { timeout: 120_000 })
+    .then((r) => r.data);
+
+export const updateVideoWebHandoff = (
+  runId: number,
+  payload: { external_url?: string | null }
+) =>
+  api
+    .patch<VideoRunRecord>(`/api/video-runs/${runId}/web-handoff`, payload)
+    .then((r) => r.data);
+
+export const triggerVideoFlowEdit = (
+  runId: number,
+  payload: { preset_key?: string | null; instruction?: string | null; async_mode?: boolean }
+) =>
+  api
+    .post<VideoRunRecord>(`/api/video-runs/${runId}/flow-edit`, payload, {
+      params: { async_mode: payload.async_mode !== false },
+      timeout: 30_000,
+    })
+    .then((r) => r.data);
+
+export const cancelVideoRun = (runId: number) =>
+  api.post<VideoRunRecord>(`/api/video-runs/${runId}/cancel`).then((r) => r.data);
+
+export const deleteVideoRun = (runId: number) =>
+  api.delete<{ deleted: boolean; id: number }>(`/api/video-runs/${runId}`).then((r) => r.data);
+
+export const videoRunFileUrl = (runId: number, kind = "video") =>
+  `/api/video-runs/${runId}/file?kind=${encodeURIComponent(kind)}`;
