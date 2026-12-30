@@ -327,3 +327,196 @@ def test_case_simulate_after_postop_locks_pixels_and_keeps_before_audit_only(
     kinds = {ref["kind"] for ref in body["output_refs"]}
     assert "before_reference" in kinds
 
+
+def test_simulation_review_decision_accepts_subregion_keys_without_focus_regions(
+    client, seed_case, monkeypatch, tmp_path: Path
+):
+    from datetime import datetime, timezone
+
+    case_id = seed_case(abs_path=str(tmp_path / "case-subregion-gate"), category="standard_face", template_tier="single")
+    sim_root = tmp_path / "simulation_jobs"
+    monkeypatch.setattr(ai_generation_adapter, "SIMULATION_ROOT", sim_root)
+    now = datetime.now(timezone.utc).isoformat()
+
+    out_dir_ok = sim_root / "1"
+    out_dir_ok.mkdir(parents=True)
+    out_ok = out_dir_ok / "after-ai-enhanced.jpg"
+    out_ok.write_bytes(b"img-ok")
+
+    out_dir_bad = sim_root / "2"
+    out_dir_bad.mkdir(parents=True)
+    out_bad = out_dir_bad / "after-ai-enhanced.jpg"
+    out_bad.write_bytes(b"img-bad")
+
+    with db.connect() as conn:
+        ok_job_id = int(
+            conn.execute(
+                """
+                INSERT INTO simulation_jobs
+                  (id, case_id, status, focus_targets_json, policy_json, model_plan_json,
+                   input_refs_json, output_refs_json, watermarked, audit_json,
+                   error_message, created_at, updated_at)
+                VALUES (1, ?, 'done', ?, '{}', ?, '[]', ?, 0, ?, NULL, ?, ?)
+                """,
+                (
+                    case_id,
+                    json.dumps(["泪沟"], ensure_ascii=False),
+                    json.dumps({"provider": "direct_images_edits", "subregion_keys": ["tear_trough"]}, ensure_ascii=False),
+                    json.dumps([{"kind": "ai_after_simulation", "path": str(out_ok), "watermarked": False}], ensure_ascii=False),
+                    json.dumps(
+                        {
+                            "subregion_keys": ["tear_trough"],
+                            "difference_analysis": {
+                                "mask_scope": "subregion_roi",
+                                "full_frame_change_score": 1.2,
+                                "target_region_change_score": 3.5,
+                                "non_target_change_score": 0.4,
+                                "p95_change_score": 4.0,
+                                "changed_pixel_ratio_8pct": 0.02,
+                            },
+                        },
+                        ensure_ascii=False,
+                    ),
+                    now,
+                    now,
+                ),
+            ).lastrowid
+        )
+        bad_job_id = int(
+            conn.execute(
+                """
+                INSERT INTO simulation_jobs
+                  (id, case_id, status, focus_targets_json, policy_json, model_plan_json,
+                   input_refs_json, output_refs_json, watermarked, audit_json,
+                   error_message, created_at, updated_at)
+                VALUES (2, ?, 'done', ?, '{}', '{}', '[]', ?, 0, '{}', NULL, ?, ?)
+                """,
+                (
+                    case_id,
+                    json.dumps(["泪沟"], ensure_ascii=False),
+                    json.dumps([{"kind": "ai_after_simulation", "path": str(out_bad), "watermarked": False}], ensure_ascii=False),
+                    now,
+                    now,
+                ),
+            ).lastrowid
+        )
+
+    queue = client.get("/api/cases/simulation-jobs/quality-queue").json()["items"]
+    by_id = {item["job"]["id"]: item["job"] for item in queue}
+    assert by_id[ok_job_id]["review_decision"]["recommended_verdict"] == "approved"
+    assert by_id[ok_job_id]["review_decision"]["can_approve"] is True
+    assert by_id[bad_job_id]["review_decision"]["recommended_verdict"] == "rejected"
+    assert by_id[bad_job_id]["review_decision"]["can_approve"] is False
+
+
+def test_build_after_enhancement_prompt_no_pose_conflict_and_no_duplicate_md_cinematic():
+    prompt_regions = ai_generation_adapter.build_after_enhancement_prompt(
+        ["泪沟"],
+        [{"x": 0.2, "y": 0.3, "width": 0.3, "height": 0.2, "label": "泪沟"}],
+        brand="meiji_ai",
+    )
+    assert "姿态对齐与差异化规范" not in prompt_regions
+    assert prompt_regions.count("High-fidelity clinical restoration") == 1
+
+    prompt_subregion = ai_generation_adapter.build_after_enhancement_prompt(
+        ["泪沟"],
+        [],
+        brand="fumei",
+        subregion_keys=["tear_trough"],
+    )
+    assert "姿态对齐与差异化规范" not in prompt_subregion
+
+    prompt_whole = ai_generation_adapter.build_after_enhancement_prompt(["整体肤质"], [], brand="fumei")
+    assert "姿态对齐与差异化规范" in prompt_whole
+
+
+def test_run_after_simulation_passes_unified_prompt_to_ps_router_and_comfyui(monkeypatch, tmp_path: Path):
+    after_img = tmp_path / "after.jpg"
+    before_img = tmp_path / "before.jpg"
+    Image.new("RGB", (64, 64), (180, 160, 150)).save(after_img, format="JPEG")
+    Image.new("RGB", (64, 64), (175, 155, 145)).save(before_img, format="JPEG")
+
+    captured: dict[str, dict[str, object]] = {}
+
+    def _capture(name: str):
+        def _fn(**kwargs):
+            captured[name] = kwargs
+            return {"status": "done", "output_refs": [], "audit": {"provider": name}, "watermarked": False}
+
+        return _fn
+
+    monkeypatch.setattr(ai_generation_adapter, "run_ps_model_router_after_simulation", _capture("ps"))
+    monkeypatch.setattr(ai_generation_adapter, "run_comfyui_local_after_simulation", _capture("comfy"))
+
+    ai_generation_adapter.run_after_simulation(
+        provider=ai_generation_adapter.DEFAULT_PROVIDER,
+        job_id=101,
+        after_image_path=after_img,
+        before_image_path=before_img,
+        focus_targets=["泪沟"],
+        subregion_keys=["tear_trough"],
+        simulation_track="postop_refine",
+        attach_before_to_model=False,
+    )
+    ai_generation_adapter.run_after_simulation(
+        provider=ai_generation_adapter.COMFYUI_PROVIDER,
+        job_id=102,
+        after_image_path=after_img,
+        before_image_path=before_img,
+        focus_targets=["泪沟"],
+        subregion_keys=["tear_trough"],
+        simulation_track="postop_refine",
+        attach_before_to_model=False,
+    )
+
+    for key in ("ps", "comfy"):
+        call = captured[key]
+        assert "Spatial pixel lock" in str(call["custom_prompt"])
+        assert isinstance(call["eval_regions"], list) and len(call["eval_regions"]) == 1
+        assert call["attach_before_to_model"] is False
+
+
+def test_ps_router_simulation_no_nameerror_and_respects_custom_prompt(monkeypatch, tmp_path: Path):
+    fake_script = tmp_path / "enhance.js"
+    fake_script.write_text("// stub", encoding="utf-8")
+    monkeypatch.setattr(ai_generation_adapter, "PS_ENHANCE_SCRIPT", fake_script)
+    monkeypatch.setattr(ai_generation_adapter, "SIMULATION_ROOT", tmp_path / "sim")
+
+    after_img = tmp_path / "after.jpg"
+    before_img = tmp_path / "before.jpg"
+    gen_img = tmp_path / "gen.jpg"
+    Image.new("RGB", (64, 64), (180, 160, 150)).save(after_img, format="JPEG")
+    Image.new("RGB", (64, 64), (175, 155, 145)).save(before_img, format="JPEG")
+    Image.new("RGB", (64, 64), (184, 164, 154)).save(gen_img, format="JPEG")
+
+    seen_cmd: list[str] = []
+
+    def _fake_subprocess_run(cmd, **kwargs):
+        del kwargs
+        seen_cmd.extend(cmd)
+
+        class _Proc:
+            returncode = 0
+            stderr = ""
+            stdout = json.dumps({"success": True, "imagePath": str(gen_img), "usedModel": "stub-model"})
+
+        return _Proc()
+
+    monkeypatch.setattr(ai_generation_adapter.subprocess, "run", _fake_subprocess_run)
+
+    res = ai_generation_adapter.run_ps_model_router_after_simulation(
+        job_id=201,
+        after_image_path=after_img,
+        before_image_path=before_img,
+        focus_targets=["泪沟"],
+        custom_prompt="UNIFIED_CUSTOM_PROMPT_TOKEN",
+        eval_regions=prompt_library.build_subregion_eval_boxes(["tear_trough"]),
+        attach_before_to_model=False,
+    )
+    assert res["status"] == "done"
+    assert res["audit"]["before_attached_to_model"] is False
+    assert res["audit"]["prompt"] == "UNIFIED_CUSTOM_PROMPT_TOKEN"
+    assert res["audit"]["difference_analysis"]["mask_scope"] == "subregion_roi"
+    assert "--pose-ref" not in seen_cmd
+    assert "UNIFIED_CUSTOM_PROMPT_TOKEN" in seen_cmd
+

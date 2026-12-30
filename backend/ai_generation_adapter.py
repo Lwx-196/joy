@@ -746,6 +746,7 @@ def build_after_enhancement_prompt(
     simulation_track: str = "postop_refine",
     subregion_keys: list[str] | None = None,
     strength: str | None = None,
+    include_pose_alignment: bool | None = None,
 ) -> str:
     """Build a detailed prompt for post-op refinement or pre-op outcome simulation."""
     from .services import prompt_library
@@ -845,17 +846,16 @@ def build_after_enhancement_prompt(
             "硬性约束：不换人、不改脸、不改服装背景、不磨皮。保持 iPhone 原生实拍感。",
         ]
 
-    # Add cinematic enhancements for MD brands if applicable
-    if is_md:
-        prompt_lines.append("\n医学美学增强建议（Cinematic Enhancements）：")
-        for enh in MD_CINEMATIC_ENHANCEMENTS:
-            prompt_lines.append(f"- {enh}")
-
     prompt_body = "\n".join(prompt_lines)
+    effective_pose_alignment = (
+        (not is_preop_sim and not focus_regions and not subregion_keys)
+        if include_pose_alignment is None
+        else bool(include_pose_alignment)
+    )
     final_prompt = _finalize_prompt(
         prompt_body,
         model_name,
-        include_pose_alignment=not is_preop_sim,
+        include_pose_alignment=effective_pose_alignment,
     )
 
     if is_md:
@@ -3095,7 +3095,11 @@ def run_comfyui_local_after_simulation(
     note: str | None = None,
     style_reference_image_paths: list[Path] | None = None,
     brand: str = "fumei",
+    custom_prompt: str | None = None,
+    eval_regions: list[dict[str, Any]] | None = None,
+    attach_before_to_model: bool = False,
 ) -> dict[str, Any]:
+    del attach_before_to_model
     profile = _resolve_comfyui_workflow_profile(model_name)
     workflow_name = str(profile["workflow_name"])
     output_dir = simulation_job_dir(job_id)
@@ -3147,6 +3151,7 @@ def run_comfyui_local_after_simulation(
         raw_path,
         heatmap_path,
         focus_regions,
+        eval_regions=eval_regions,
     )
     qa_scores = _score_comfyui_output_quality(
         Path(layers["normalized_image_path"]),
@@ -3156,6 +3161,7 @@ def run_comfyui_local_after_simulation(
         layers["subject_scale"],
         target_mask_path=Path(layers["focus_mask_path"]),
     )
+    before_attached_to_model = False
     finished = _now_iso()
     audit = {
         "provider": COMFYUI_PROVIDER,
@@ -3167,6 +3173,7 @@ def run_comfyui_local_after_simulation(
         "focus_targets": focus_targets,
         "focus_regions": focus_regions,
         "before_attached_to_model": before_attached_to_model,
+        **({"prompt": custom_prompt.strip()} if custom_prompt and custom_prompt.strip() else {}),
         "style_reference_paths": [str(p) for p in (style_reference_image_paths or [])],
         "started_at": started,
         "finished_at": finished,
@@ -3243,6 +3250,9 @@ def run_ps_model_router_after_simulation(
     note: str | None = None,
     style_reference_image_paths: list[Path] | None = None,
     brand: str = "fumei",
+    custom_prompt: str | None = None,
+    eval_regions: list[dict[str, Any]] | None = None,
+    attach_before_to_model: bool = True,
 ) -> dict[str, Any]:
     if stress.is_stress_mode() and not stress.allow_external_ai():
         return _run_stress_stub_after_simulation(
@@ -3260,19 +3270,34 @@ def run_ps_model_router_after_simulation(
     output_dir = simulation_job_dir(job_id)
     output_dir.mkdir(parents=True, exist_ok=True)
     focus_regions = focus_regions or []
-    prompt = build_after_enhancement_prompt(focus_targets, focus_regions, model_name, brand=brand)
+    original_after = _copy_reference(after_image_path, output_dir, "after-original")
+    original_before = _copy_reference(before_image_path, output_dir, "before-reference") if before_image_path else None
+    upright_after_path = Path(original_after)
+    upright_before_path = Path(original_before) if original_before else None
+    before_attached_to_model = bool(upright_before_path is not None and attach_before_to_model)
+    prompt = (
+        custom_prompt.strip()
+        if custom_prompt and custom_prompt.strip()
+        else build_after_enhancement_prompt(
+            focus_targets,
+            focus_regions,
+            model_name,
+            brand=brand,
+            include_pose_alignment=before_attached_to_model,
+        )
+    )
     cmd = [
         "node",
         str(PS_ENHANCE_SCRIPT),
         "--image",
-        str(after_image_path),
+        str(upright_after_path),
         "--prompt",
         prompt,
         "--quality",
         DEFAULT_QUALITY,
     ]
-    if before_image_path is not None:
-        cmd.extend(["--pose-ref", str(before_image_path)])
+    if before_attached_to_model and upright_before_path is not None:
+        cmd.extend(["--pose-ref", str(upright_before_path)])
     for style_ref in style_reference_image_paths or []:
         cmd.extend(["--pose-ref", str(style_ref)])
     if model_name:
@@ -3313,8 +3338,6 @@ def run_ps_model_router_after_simulation(
         raise RuntimeError(err[-4000:])
     generated, generated_source = _resolve_ps_generated_path(raw, after_image_path)
 
-    original_after = _copy_reference(after_image_path, output_dir, "after-original")
-    original_before = _copy_reference(before_image_path, output_dir, "before-reference") if before_image_path else None
     ext = generated.suffix.lower() or ".jpg"
     raw_generated_path = output_dir / f"generated-raw{ext}"
     if not _same_path(generated, raw_generated_path):
@@ -3324,10 +3347,11 @@ def run_ps_model_router_after_simulation(
     watermarked, watermark_error = _copy_with_watermark(generated, final_path)
     heatmap_path = output_dir / "difference-heatmap.png"
     difference_analysis = _create_difference_heatmap(
-        after_image_path,
+        upright_after_path,
         generated,
         heatmap_path,
         focus_regions,
+        eval_regions=eval_regions,
     )
     actual_model_name = raw.get("usedModel") or raw.get("model") or model_name
     audit = {
@@ -4010,7 +4034,7 @@ def run_after_simulation(
             part = prompt_library.get_part_prompt(canonical)
             if part:
                 resolved_selections.append(
-                    {"key": canonical, "label": part["label"], "instruction": part.get("prompt") or ""}
+                    {"key": canonical, "label": part["label"], "instruction": part.get("instruction") or part.get("prompt") or ""}
                 )
         if not resolved_selections and focus_targets:
             for target in focus_targets:
@@ -4052,6 +4076,9 @@ def run_after_simulation(
             note=note,
             style_reference_image_paths=style_reference_image_paths,
             brand=brand,
+            custom_prompt=effective_custom_prompt,
+            eval_regions=eval_regions,
+            attach_before_to_model=attach_before_to_model,
         )
     elif provider == DEFAULT_PROVIDER:
         res = run_ps_model_router_after_simulation(
@@ -4064,6 +4091,9 @@ def run_after_simulation(
             note=note,
             style_reference_image_paths=style_reference_image_paths,
             brand=brand,
+            custom_prompt=effective_custom_prompt,
+            eval_regions=eval_regions,
+            attach_before_to_model=attach_before_to_model,
         )
     elif provider == DIRECT_IMAGES_EDITS_PROVIDER:
         res = run_direct_images_edits_after_simulation(

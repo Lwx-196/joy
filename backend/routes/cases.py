@@ -1889,6 +1889,27 @@ def _float_metric(raw: dict[str, Any], key: str) -> float | None:
     return number if number == number else None
 
 
+def _has_controlled_simulation_scope(job: SimulationJob) -> bool:
+    focus_regions = None
+    if isinstance(job.model_plan, dict):
+        focus_regions = job.model_plan.get("focus_regions")
+    if not focus_regions and isinstance(job.audit, dict):
+        focus_regions = job.audit.get("focus_regions")
+    if focus_regions:
+        return True
+    subregion_keys = None
+    if isinstance(job.model_plan, dict):
+        subregion_keys = job.model_plan.get("subregion_keys")
+    if not subregion_keys and isinstance(job.audit, dict):
+        subregion_keys = job.audit.get("subregion_keys")
+    if isinstance(subregion_keys, list) and any(str(k or "").strip() for k in subregion_keys):
+        return True
+    diff = job.audit.get("difference_analysis") if isinstance(job.audit, dict) else None
+    if isinstance(diff, dict) and str(diff.get("mask_scope") or "").strip() == "subregion_roi":
+        return True
+    return False
+
+
 def _simulation_review_decision(job: SimulationJob, policy: dict[str, Any] | None = None) -> dict[str, Any]:
     policy = policy or simulation_quality.load_ai_review_policy()
     thresholds = dict(policy["thresholds"])
@@ -1904,12 +1925,7 @@ def _simulation_review_decision(job: SimulationJob, policy: dict[str, Any] | Non
     if not _simulation_file_exists(job, "ai_after_simulation"):
         blockers.append("缺少 AI 增强输出图")
 
-    focus_regions = None
-    if isinstance(job.model_plan, dict):
-        focus_regions = job.model_plan.get("focus_regions")
-    if not focus_regions and isinstance(job.audit, dict):
-        focus_regions = job.audit.get("focus_regions")
-    if not focus_regions:
+    if not _has_controlled_simulation_scope(job):
         blockers.append("缺少框选区域，不符合受控增强策略")
 
     diff = job.audit.get("difference_analysis") if isinstance(job.audit, dict) else None
@@ -2183,8 +2199,7 @@ def _simulation_issue_summary(job: SimulationJob) -> tuple[list[str], list[str]]
         issues.append(job.error_message)
     if job.status == "done_with_issues":
         warnings.append("AI 增强已生成，但存在审计或模型链路问题，需要人工复核")
-    focus_regions = job.model_plan.get("focus_regions") if isinstance(job.model_plan, dict) else None
-    if not focus_regions:
+    if not _has_controlled_simulation_scope(job):
         warnings.append("缺少框选区域，增强依据不符合受控策略")
     diff = job.audit.get("difference_analysis") if isinstance(job.audit, dict) else None
     if isinstance(diff, dict):

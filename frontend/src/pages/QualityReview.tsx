@@ -166,22 +166,22 @@ function modelName(t: TFunc, job: SimulationJob): string {
   return typeof raw === "string" && raw.trim() ? raw : t("modelDefault");
 }
 
-function differenceMetrics(job: SimulationJob): { full: number; target: number | null; nonTarget: number; p95: number | null; ratio: number | null } | null {
+function differenceMetrics(job: SimulationJob): { full: number; target: number | null; nonTarget: number | null; p95: number | null; ratio: number | null } | null {
   const raw = job.audit?.difference_analysis;
   if (!raw || typeof raw !== "object") return null;
   const item = raw as Record<string, unknown>;
-  const full = Number(item.full_frame_change_score);
+  const full = item.full_frame_change_score == null ? Number.NaN : Number(item.full_frame_change_score);
   const target = item.target_region_change_score == null ? null : Number(item.target_region_change_score);
-  const nonTarget = Number(item.non_target_change_score);
+  const nonTargetValue = item.non_target_change_score == null ? null : Number(item.non_target_change_score);
   const p95Value = item.p95_change_score == null ? null : Number(item.p95_change_score);
   const ratioValue = item.changed_pixel_ratio_8pct == null ? null : Number(item.changed_pixel_ratio_8pct);
-  if (!Number.isFinite(full) || !Number.isFinite(nonTarget)) return null;
+  if (!Number.isFinite(full)) return null;
   return {
     full,
-    target: Number.isFinite(target) ? target : null,
-    nonTarget,
-    p95: Number.isFinite(p95Value) ? p95Value : null,
-    ratio: Number.isFinite(ratioValue) ? ratioValue : null,
+    target: target != null && Number.isFinite(target) ? target : null,
+    nonTarget: nonTargetValue != null && Number.isFinite(nonTargetValue) ? nonTargetValue : null,
+    p95: p95Value != null && Number.isFinite(p95Value) ? p95Value : null,
+    ratio: ratioValue != null && Number.isFinite(ratioValue) ? ratioValue : null,
   };
 }
 
@@ -1236,7 +1236,7 @@ function SimulationQualityItem({
       t("simItem.diffLine", {
         target: targetStr,
         full: diff.full.toFixed(1),
-        nonTarget: diff.nonTarget.toFixed(1),
+        nonTarget: diff.nonTarget == null ? naLabel : diff.nonTarget.toFixed(1),
         p95: p95Str,
         ratio: ratioStr,
       }),
@@ -1271,7 +1271,7 @@ function SimulationQualityItem({
             <span className="badge" style={{ background: decisionUi.bg, color: decisionUi.ink, borderColor: decisionUi.border }}>
               {decision.label ?? t("simItem.decisionPlaceholder")}
             </span>
-            {diff && <span className="badge">{t("simItem.diff", { full: diff.full.toFixed(1), nonTarget: diff.nonTarget.toFixed(1) })}</span>}
+            {diff && <span className="badge">{t("simItem.diff", { full: diff.full.toFixed(1), nonTarget: diff.nonTarget == null ? naLabel : diff.nonTarget.toFixed(1) })}</span>}
           </div>
           <MetaLine
             parts={[

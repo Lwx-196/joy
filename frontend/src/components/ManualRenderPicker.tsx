@@ -191,14 +191,17 @@ function simulationModelText(job: SimulationJob): string {
   return model || provider || "ps_model_router";
 }
 
-function simulationDifference(job: SimulationJob): { full: number; nonTarget: number } | null {
+function simulationDifference(job: SimulationJob): { full: number; nonTarget: number | null } | null {
   const diff = job.audit.difference_analysis;
   if (!diff || typeof diff !== "object") return null;
   const item = diff as Record<string, unknown>;
-  const full = Number(item.full_frame_change_score);
-  const nonTarget = Number(item.non_target_change_score);
-  if (!Number.isFinite(full) || !Number.isFinite(nonTarget)) return null;
-  return { full, nonTarget };
+  const full = item.full_frame_change_score == null ? Number.NaN : Number(item.full_frame_change_score);
+  const rawNonTarget = item.non_target_change_score == null ? null : Number(item.non_target_change_score);
+  if (!Number.isFinite(full)) return null;
+  return {
+    full,
+    nonTarget: rawNonTarget != null && Number.isFinite(rawNonTarget) ? rawNonTarget : null,
+  };
 }
 
 function simulationFile(job: SimulationJob, kind: string) {
@@ -1577,7 +1580,10 @@ export function ManualRenderPicker({ caseId, allImages, brand, seedRequest }: Pr
                       </span>
                       {diff && (
                         <span className="badge">
-                          {t("manualRender.simChangeScore", { score: diff.full.toFixed(1), nonTarget: diff.nonTarget.toFixed(1) })}
+                          {t("manualRender.simChangeScore", {
+                            score: diff.full.toFixed(1),
+                            nonTarget: diff.nonTarget == null ? "—" : diff.nonTarget.toFixed(1),
+                          })}
                         </span>
                       )}
                       {job.watermarked && <span className="badge">watermark</span>}
