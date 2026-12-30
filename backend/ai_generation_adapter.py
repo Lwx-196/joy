@@ -3492,14 +3492,29 @@ def _direct_post_with_retry(
     Reopens multipart file handles cleanly on every retry/fallback attempt so
     file streams are never sent at EOF.
     """
+    from .services import generation_budget
+
+    channel = "image_generation" if json_mode else "image_edit"
+    budget_model = model_chain[0] if model_chain else ""
+    generation_budget.enforce_generation_budget(channel=channel, provider=label, model=budget_model)
+    max_total_attempts = generation_budget.max_attempts_per_task()
+
     max_retries = _direct_max_retries()
     attempts: list[dict[str, Any]] = []
     overall_start = time.monotonic()
     last_error = f"{label} failed"
     last_category = "upstream_error"
+    hit_attempt_limit = False
 
     for candidate_model in model_chain:
+        if hit_attempt_limit:
+            break
         for attempt_idx in range(max_retries + 1):
+            if max_total_attempts > 0 and len(attempts) >= max_total_attempts:
+                last_category = "attempt_limit"
+                last_error = f"{label} reached per-task max attempts ({max_total_attempts})"
+                hit_attempt_limit = True
+                break
             t0 = time.monotonic()
             try:
                 if json_mode:
@@ -3570,6 +3585,14 @@ def _direct_post_with_retry(
                     }
                 )
                 if status_code in DIRECT_AUTH_ERROR_STATUS_CODES:
+                    generation_budget.record_generation_usage(
+                        channel,
+                        label,
+                        candidate_model,
+                        attempt_count=max(1, len(attempts)),
+                        status="failed",
+                        error_detail=last_error,
+                    )
                     raise DirectProviderError(
                         last_error,
                         error_category=category,
@@ -3643,8 +3666,23 @@ def _direct_post_with_retry(
                 }
             )
             total_duration_ms = int((time.monotonic() - overall_start) * 1000)
+            generation_budget.record_generation_usage(
+                channel,
+                label,
+                candidate_model,
+                attempt_count=max(1, len(attempts)),
+                status="ok",
+            )
             return payload, raw_bytes, content_type, response, candidate_model, attempts, total_duration_ms
 
+    generation_budget.record_generation_usage(
+        channel,
+        label,
+        budget_model,
+        attempt_count=max(1, len(attempts)),
+        status="failed",
+        error_detail=last_error,
+    )
     raise DirectProviderError(
         last_error,
         error_category=last_category,

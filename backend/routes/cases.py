@@ -5843,7 +5843,7 @@ def reveal_case_path(case_id: int, payload: CaseRevealRequest) -> CaseRevealResp
 
 @router.post("/{case_id}/simulate-after", response_model=SimulateAfterResponse)
 def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> SimulateAfterResponse:
-    from ..services import prompt_library
+    from ..services import generation_budget, prompt_library
 
     focus_targets = [x.strip() for x in payload.focus_targets if x.strip()]
     focus_regions = _normalize_focus_regions(payload.focus_regions)
@@ -6030,6 +6030,34 @@ def simulate_case_after(case_id: int, payload: SimulateAfterRequest) -> Simulate
                     ai_run_id,
                 ),
             )
+    except generation_budget.BudgetExceededError as exc:
+        error_message = str(exc)[:4000]
+        with db.connect() as conn:
+            now = datetime.now(timezone.utc).isoformat()
+            conn.execute(
+                """
+                UPDATE simulation_jobs
+                SET status = 'failed',
+                    output_refs_json = '[]',
+                    watermarked = 0,
+                    error_message = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (error_message, now, job_id),
+            )
+            conn.execute(
+                """
+                UPDATE ai_runs
+                SET output_json = ?,
+                    status = 'failed',
+                    error_message = ?,
+                    finished_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps({"error": error_message}, ensure_ascii=False), error_message, now, ai_run_id),
+            )
+        raise
     except Exception as exc:  # noqa: BLE001 - external model/router failure is recorded, not raised as 500
         status = "failed"
         output_refs = []

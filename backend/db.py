@@ -32,7 +32,7 @@ def _env_int(name: str, default: int) -> int:
 SQLITE_BUSY_TIMEOUT_MS = _env_int("CASE_WORKBENCH_SQLITE_BUSY_TIMEOUT_MS", 5000)
 SCHEMA_LOCK_TIMEOUT_SEC = _env_int("CASE_WORKBENCH_SCHEMA_LOCK_TIMEOUT_SEC", 30)
 SCHEMA_COMPONENT = "main"
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_versions (
@@ -352,6 +352,20 @@ CREATE TABLE IF NOT EXISTS vlm_usage_log (
 );
 CREATE INDEX IF NOT EXISTS idx_vlm_usage_created ON vlm_usage_log(purpose, created_at);
 CREATE INDEX IF NOT EXISTS idx_vlm_usage_case ON vlm_usage_log(case_id, created_at);
+
+-- 统一生图 / 生视频调用次数与估算成本审计，供预算硬闸统计。
+CREATE TABLE IF NOT EXISTS generation_usage_log (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel            TEXT NOT NULL,
+  provider           TEXT NOT NULL,
+  model              TEXT NOT NULL DEFAULT '',
+  attempt_count      INTEGER NOT NULL DEFAULT 1,
+  estimated_cost_usd REAL NOT NULL DEFAULT 0,
+  status             TEXT NOT NULL,
+  error_detail       TEXT,
+  created_at         TIMESTAMP NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gen_usage_created ON generation_usage_log(created_at, status);
 
 -- 术后 AI 增强/模拟任务，与真实 render_jobs 隔离。
 CREATE TABLE IF NOT EXISTS simulation_jobs (

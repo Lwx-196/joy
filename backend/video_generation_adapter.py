@@ -273,97 +273,120 @@ def submit_video_task(
     endpoint = cfg["endpoint"]
     has_local_files = bool(img_paths or mv_path)
 
-    if has_local_files:
-        data_fields: dict[str, str] = {
-            "model": model,
-            "prompt": prompt,
-            "seconds": str(int(duration_sec)),
-            "duration": str(int(duration_sec)),
-            "size": size,
-            "aspect_ratio": aspect_ratio,
-            "resolution": resolution,
-        }
-        if negative_prompt and negative_prompt.strip():
-            data_fields["negative_prompt"] = negative_prompt.strip()
-        opened_handles: list[Any] = []
-        files_payload: list[tuple[str, tuple[str, Any, str]]] = []
-        try:
-            for p in img_paths:
-                fh = p.open("rb")
-                opened_handles.append(fh)
-                files_payload.append(("input_reference", (p.name, fh, _guess_mime(p, "image/png"))))
-            if mv_path is not None:
-                fh = mv_path.open("rb")
-                opened_handles.append(fh)
-                files_payload.append(("motion_video", (mv_path.name, fh, _guess_mime(mv_path, "video/mp4"))))
+    from .services import generation_budget
+
+    generation_budget.enforce_generation_budget(
+        channel="video_submit",
+        provider=DIRECT_TUZI_VIDEOS_PROVIDER,
+        model=model,
+    )
+    usage_status = "failed"
+    usage_error: str | None = None
+    try:
+        if has_local_files:
+            data_fields: dict[str, str] = {
+                "model": model,
+                "prompt": prompt,
+                "seconds": str(int(duration_sec)),
+                "duration": str(int(duration_sec)),
+                "size": size,
+                "aspect_ratio": aspect_ratio,
+                "resolution": resolution,
+            }
+            if negative_prompt and negative_prompt.strip():
+                data_fields["negative_prompt"] = negative_prompt.strip()
+            opened_handles: list[Any] = []
+            files_payload: list[tuple[str, tuple[str, Any, str]]] = []
+            try:
+                for p in img_paths:
+                    fh = p.open("rb")
+                    opened_handles.append(fh)
+                    files_payload.append(("input_reference", (p.name, fh, _guess_mime(p, "image/png"))))
+                if mv_path is not None:
+                    fh = mv_path.open("rb")
+                    opened_handles.append(fh)
+                    files_payload.append(("motion_video", (mv_path.name, fh, _guess_mime(mv_path, "video/mp4"))))
+                response = requests.post(
+                    endpoint,
+                    headers=headers,
+                    data=data_fields,
+                    files=files_payload,
+                    timeout=timeout_sec,
+                )
+            finally:
+                for fh in opened_handles:
+                    try:
+                        fh.close()
+                    except OSError:
+                        pass
+        else:
+            json_body: dict[str, Any] = {
+                "model": model,
+                "prompt": prompt,
+                "duration": int(duration_sec),
+                "seconds": int(duration_sec),
+                "size": size,
+                "aspect_ratio": aspect_ratio,
+                "resolution": resolution,
+            }
+            if negative_prompt and negative_prompt.strip():
+                json_body["negative_prompt"] = negative_prompt.strip()
+            if img_urls or mv_url:
+                input_ref: dict[str, Any] = {}
+                if img_urls:
+                    input_ref["first_frame"] = img_urls[0]
+                    if len(img_urls) > 1:
+                        input_ref["reference_images"] = img_urls
+                if mv_url:
+                    input_ref["motion_video"] = mv_url
+                json_body["input_reference"] = input_ref
             response = requests.post(
                 endpoint,
-                headers=headers,
-                data=data_fields,
-                files=files_payload,
+                headers={**headers, "Content-Type": "application/json"},
+                json=json_body,
                 timeout=timeout_sec,
             )
-        finally:
-            for fh in opened_handles:
-                try:
-                    fh.close()
-                except OSError:
-                    pass
-    else:
-        json_body: dict[str, Any] = {
-            "model": model,
-            "prompt": prompt,
-            "duration": int(duration_sec),
-            "seconds": int(duration_sec),
-            "size": size,
-            "aspect_ratio": aspect_ratio,
-            "resolution": resolution,
-        }
-        if negative_prompt and negative_prompt.strip():
-            json_body["negative_prompt"] = negative_prompt.strip()
-        if img_urls or mv_url:
-            input_ref: dict[str, Any] = {}
-            if img_urls:
-                input_ref["first_frame"] = img_urls[0]
-                if len(img_urls) > 1:
-                    input_ref["reference_images"] = img_urls
-            if mv_url:
-                input_ref["motion_video"] = mv_url
-            json_body["input_reference"] = input_ref
-        response = requests.post(
-            endpoint,
-            headers={**headers, "Content-Type": "application/json"},
-            json=json_body,
-            timeout=timeout_sec,
+
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = {"raw_text": response.text[:500]}
+
+        if response.status_code >= 400:
+            detail = _extract_error_message(payload, response.text[:400])
+            raise RuntimeError(f"video submit HTTP {response.status_code}: {detail}")
+
+        upstream_task_id = _extract_task_id(payload)
+        if not upstream_task_id:
+            raise RuntimeError(f"video submit succeeded without task id: {json.dumps(payload, ensure_ascii=False)[:400]}")
+
+        raw_status = str(
+            payload.get("status")
+            or ((payload.get("data") or {}).get("status") if isinstance(payload.get("data"), dict) else "")
+            or "queued"
         )
-
-    try:
-        payload = response.json()
-    except ValueError:
-        payload = {"raw_text": response.text[:500]}
-
-    if response.status_code >= 400:
-        detail = _extract_error_message(payload, response.text[:400])
-        raise RuntimeError(f"video submit HTTP {response.status_code}: {detail}")
-
-    upstream_task_id = _extract_task_id(payload)
-    if not upstream_task_id:
-        raise RuntimeError(f"video submit succeeded without task id: {json.dumps(payload, ensure_ascii=False)[:400]}")
-
-    raw_status = str(
-        payload.get("status")
-        or ((payload.get("data") or {}).get("status") if isinstance(payload.get("data"), dict) else "")
-        or "queued"
-    )
-    return {
-        "upstream_task_id": upstream_task_id,
-        "status": _normalize_video_status(raw_status),
-        "raw_status": raw_status,
-        "model_name": model,
-        "endpoint": endpoint,
-        "request_id": response.headers.get("x-request-id"),
-        "raw_response": payload,
-    }
+        usage_status = "ok"
+        return {
+            "upstream_task_id": upstream_task_id,
+            "status": _normalize_video_status(raw_status),
+            "raw_status": raw_status,
+            "model_name": model,
+            "endpoint": endpoint,
+            "request_id": response.headers.get("x-request-id"),
+            "raw_response": payload,
+        }
+    except Exception as exc:
+        usage_error = str(exc)[:500]
+        raise
+    finally:
+        generation_budget.record_generation_usage(
+            "video_submit",
+            DIRECT_TUZI_VIDEOS_PROVIDER,
+            model,
+            attempt_count=1,
+            status=usage_status,
+            error_detail=usage_error,
+        )
 
 
 def poll_video_task(upstream_task_id: str, *, timeout_sec: int = DEFAULT_POLL_TIMEOUT_SEC) -> dict[str, Any]:
