@@ -63,16 +63,11 @@ def filter_source_image_files(image_files: list[str]) -> list[str]:
     return [str(item) for item in image_files if item and is_source_image_file(str(item))]
 
 
-def existing_source_image_files(abs_path: str, image_files: list[str]) -> dict[str, object]:
-    """Split source image metadata into files that actually exist on disk.
-
-    DB metadata can outlive moved source folders. Formal render preflight must
-    be based on readable files, not historical `meta.image_files` entries.
-    """
+def _split_existing_files(abs_path: str, filenames: list[str]) -> tuple[list[str], list[str]]:
     base = Path(abs_path or "").resolve()
     existing: list[str] = []
     missing: list[str] = []
-    for item in filter_source_image_files([str(x) for x in image_files if x]):
+    for item in filenames:
         rel = Path(item)
         if rel.is_absolute() or ".." in rel.parts:
             missing.append(item)
@@ -87,6 +82,18 @@ def existing_source_image_files(abs_path: str, image_files: list[str]) -> dict[s
             existing.append(item)
         else:
             missing.append(item)
+    return existing, missing
+
+
+def existing_source_image_files(abs_path: str, image_files: list[str]) -> dict[str, object]:
+    """Split source image metadata into files that actually exist on disk.
+
+    DB metadata can outlive moved source folders. Formal render preflight must
+    be based on readable files, not historical `meta.image_files` entries.
+    """
+    existing, missing = _split_existing_files(
+        abs_path, filter_source_image_files([str(x) for x in image_files if x])
+    )
     return {
         "existing": existing,
         "missing": missing,
@@ -236,7 +243,10 @@ def classify_existing_case_source_profile(abs_path: str, image_files: list[str])
     split = existing_source_image_files(abs_path, image_files)
     existing = [str(item) for item in split["existing"]]
     generated_files = [item for item in raw_files if not is_source_image_file(item)]
+    existing_generated, missing_generated = _split_existing_files(abs_path, generated_files)
     profile = classify_case_source_profile(abs_path, [*existing, *generated_files])
+    profile["generated_artifact_samples"] = existing_generated[:8]
+    profile["missing_generated_count"] = len(missing_generated)
     missing_count = int(split["missing_count"])
     profile["raw_meta_image_count"] = len(raw_files)
     profile["missing_source_count"] = missing_count

@@ -1456,7 +1456,9 @@ export default function CaseDetail() {
                       <div className="supplement-candidate-grid">
                         {(gap.candidates ?? []).map((candidate) => (
                           <article key={`${gap.key}-${candidate.case_id}-${candidate.filename}`} className="supplement-candidate-card">
-                            <img src={candidate.preview_url} alt={candidate.filename} loading="lazy" />
+                            {candidate.preview_url ? (
+                              <img src={candidate.preview_url} alt={candidate.filename} loading="lazy" />
+                            ) : null}
                             <div className="supplement-candidate-body">
                               <b title={candidate.filename}>{candidate.filename}</b>
                               <span>{candidate.case_title}</span>
@@ -1901,9 +1903,15 @@ export default function CaseDetail() {
                             >
                               {selected ? "已选" : "选择"}
                             </button>
-                            <a href={image.preview_url} target="_blank" rel="noreferrer">
-                              <img src={image.preview_url} alt={image.filename} loading="lazy" />
-                            </a>
+                            {image.preview_url ? (
+                              <a href={image.preview_url} target="_blank" rel="noreferrer">
+                                <img src={image.preview_url} alt={image.filename} loading="lazy" />
+                              </a>
+                            ) : (
+                              <div style={{ padding: 12, fontSize: 11, color: "var(--ink-3)", textAlign: "center" }}>
+                                文件缺失
+                              </div>
+                            )}
                             <div className="source-group-card-body">
                               <b title={image.filename}>{image.filename}</b>
                               <div className="source-group-tags">

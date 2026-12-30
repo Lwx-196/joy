@@ -520,3 +520,67 @@ def test_ps_router_simulation_no_nameerror_and_respects_custom_prompt(monkeypatc
     assert "--pose-ref" not in seen_cmd
     assert "UNIFIED_CUSTOM_PROMPT_TOKEN" in seen_cmd
 
+
+def test_classify_existing_profile_omits_missing_generated_samples(tmp_path: Path):
+    from backend import source_images
+
+    case_dir = tmp_path / "gen-only"
+    case_dir.mkdir()
+    present = "final-board-present.jpg"
+    missing = "final-board-missing.jpg"
+    (case_dir / present).write_bytes(b"img")
+
+    profile = source_images.classify_existing_case_source_profile(str(case_dir), [present, missing])
+    assert profile["generated_artifact_count"] == 2
+    assert profile["missing_generated_count"] == 1
+    assert profile["generated_artifact_samples"] == [present]
+
+
+def test_image_workbench_queue_nulls_preview_url_for_missing_files(client, seed_case, tmp_path: Path):
+    case_dir = tmp_path / "wb-missing-preview"
+    case_dir.mkdir()
+    existing_file = "术前1.jpg"
+    missing_file = "术后1.jpg"
+    Image.new("RGB", (32, 32), (180, 160, 150)).save(case_dir / existing_file, format="JPEG")
+    case_id = seed_case(abs_path=str(case_dir), category="standard_face", template_tier="single")
+
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE cases SET meta_json = ? WHERE id = ?",
+            (json.dumps({"image_files": [existing_file, missing_file]}), case_id),
+        )
+
+    resp = client.get("/api/image-workbench/queue?status=all&limit=50")
+    assert resp.status_code == 200
+    by_name = {item["filename"]: item for item in resp.json()["items"] if item["case_id"] == case_id}
+    assert by_name[existing_file]["preview_url"] is not None
+    assert by_name[existing_file]["preview_url"].startswith(f"/api/cases/{case_id}/files?")
+    assert by_name[missing_file]["preview_url"] is None
+
+
+def test_render_quality_queue_flags_output_visible_for_missing_or_disallowed_paths(client, seed_case, tmp_path: Path):
+    case_dir = tmp_path / "rq-vis-case"
+    case_dir.mkdir()
+    real_out = case_dir / "final-board.jpg"
+    Image.new("RGB", (32, 32), (180, 160, 150)).save(real_out, format="JPEG")
+    missing_out = case_dir / "missing-board.jpg"
+    outside_out = tmp_path / "outside-board.jpg"
+    Image.new("RGB", (32, 32), (180, 160, 150)).save(outside_out, format="JPEG")
+    case_id = seed_case(abs_path=str(case_dir), category="standard_face", template_tier="tri")
+
+    with db.connect() as conn:
+        for idx, path in enumerate((real_out, missing_out, outside_out), start=1):
+            conn.execute(
+                """
+                INSERT INTO render_jobs (id, case_id, brand, template, status, output_path, enqueued_at, finished_at)
+                VALUES (?, ?, 'fumei', 'tri-compare', 'done', ?, '2026-12-30T00:00:00Z', '2026-12-30T00:01:00Z')
+                """,
+                (900 + idx, case_id, str(path)),
+            )
+
+    items = client.get("/api/render/quality-queue?status=all&limit=20").json()["items"]
+    by_id = {it["job"]["id"]: it for it in items}
+    assert by_id[901]["output_visible"] is True
+    assert by_id[902]["output_visible"] is False
+    assert by_id[903]["output_visible"] is False
+

@@ -1410,6 +1410,14 @@ def list_render_quality_queue(
                     "customer_raw": row["case_customer_raw"],
                     "customer_canonical": row["case_customer_canonical"],
                 },
+                "output_visible": bool(
+                    job.get("output_path")
+                    and stress.is_path_allowed_artifact(
+                        Path(str(job["output_path"])).expanduser().resolve(),
+                        case_dir=Path(str(row["case_abs_path"])).expanduser().resolve() if row["case_abs_path"] else None,
+                    )
+                    and Path(str(job["output_path"])).expanduser().resolve().is_file()
+                ),
                 "reviewable": job["status"] in {"done", "done_with_issues", "blocked"},
                 "issue_summary": issues,
                 "warning_summary": warnings,

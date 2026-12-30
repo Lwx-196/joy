@@ -1098,7 +1098,7 @@ function RenderQualityItem({
   const job = item.job;
   const tone = renderTone(job);
   const quality = job.quality;
-  const previewable = !!job.output_path && job.status !== "failed";
+  const previewable = !!job.output_path && job.status !== "failed" && item.output_visible !== false;
   const publishable = !!quality?.can_publish;
   const canApprove = item.reviewable && previewable;
   const firstIssues = item.issue_summary.length > 0 ? item.issue_summary : job.blocking_issues ?? [];

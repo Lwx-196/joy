@@ -635,7 +635,22 @@ def _safe_confirm_status(
     }
 
 
-def _preview_url(case_id: int, filename: str) -> str:
+def _preview_url(case_id: int, filename: str, *, case_abs_path: str | None = None) -> str | None:
+    if case_abs_path is not None:
+        base_str = str(case_abs_path).strip()
+        if not base_str:
+            return None
+        rel = Path(filename)
+        if rel.is_absolute() or ".." in rel.parts:
+            return None
+        base = Path(base_str).resolve()
+        target = (base / rel).resolve()
+        try:
+            target.relative_to(base)
+        except ValueError:
+            return None
+        if not target.is_file():
+            return None
     return f"/api/cases/{case_id}/files?name={quote(filename)}"
 
 
@@ -675,7 +690,7 @@ def _classification_item(
         "observation_id": row["id"],
         "filename": filename,
         "image_path": row["image_path"],
-        "preview_url": _preview_url(case_id, filename),
+        "preview_url": _preview_url(case_id, filename, case_abs_path=str(row["case_abs_path"] or "")),
         "case_url": f"/cases/{case_id}",
         "case_title": row["title"],
         "case_abs_path": row["case_abs_path"],
@@ -809,7 +824,7 @@ def _case_image_item(
         "observation_id": (observation or {}).get("id"),
         "filename": filename,
         "image_path": filename,
-        "preview_url": _preview_url(case_id, filename),
+        "preview_url": _preview_url(case_id, filename, case_abs_path=str(row["abs_path"] or "")),
         "case_url": f"/cases/{case_id}",
         "case_title": row["title"] or Path(str(row["abs_path"])).name,
         "case_abs_path": row["abs_path"],

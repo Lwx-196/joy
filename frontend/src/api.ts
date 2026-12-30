@@ -153,7 +153,7 @@ export interface ClassificationPreflightSlot {
 export interface SupplementCandidate {
   case_id: number;
   filename: string;
-  preview_url: string;
+  preview_url: string | null;
   case_url: string;
   case_title: string;
   customer_raw: string | null;
@@ -475,7 +475,7 @@ export interface ImageWorkbenchItem {
   observation_id: number;
   filename: string;
   image_path: string;
-  preview_url: string;
+  preview_url: string | null;
   case_url: string;
   case_title: string;
   case_abs_path: string;
@@ -614,7 +614,7 @@ export interface ImageWorkbenchBatchGroup {
   body_part: string;
   item_count: number;
   filenames: string[];
-  sample_images: { case_id: number; filename: string; preview_url: string }[];
+  sample_images: { case_id: number; filename: string; preview_url: string | null }[];
   missing_phase_count: number;
   missing_view_count: number;
   missing_usability_count: number;
@@ -642,8 +642,8 @@ export interface ImageWorkbenchAngleSortGroup {
   orientation_label: string;
   item_count: number;
   filenames: string[];
-  sample_images: { case_id: number; filename: string; preview_url: string }[];
-  images?: { case_id: number; filename: string; preview_url: string }[];
+  sample_images: { case_id: number; filename: string; preview_url: string | null }[];
+  images?: { case_id: number; filename: string; preview_url: string | null }[];
   sequence_range: string;
   composition_summary: string;
   reason_labels: string[];
@@ -1557,6 +1557,7 @@ export interface RenderQualityQueueItem {
     customer_raw: string | null;
     customer_canonical: string | null;
   };
+  output_visible?: boolean;
   reviewable: boolean;
   issue_summary: string[];
   warning_summary: string[];
@@ -1734,7 +1735,7 @@ export const fetchSourceBindingCandidates = (caseId: number, params: { limit?: n
 export interface SourceGroupImage {
   case_id: number;
   filename: string;
-  preview_url: string;
+  preview_url: string | null;
   phase: "before" | "after" | null;
   phase_source: string;
   view: "front" | "oblique" | "side" | null;
@@ -1757,7 +1758,7 @@ export interface SourceGroupCandidate {
   case_title: string;
   source_role: "primary" | "bound" | string;
   filename: string;
-  preview_url: string;
+  preview_url: string | null;
   phase: "before" | "after";
   phase_source: string | null;
   view: "front" | "oblique" | "side";

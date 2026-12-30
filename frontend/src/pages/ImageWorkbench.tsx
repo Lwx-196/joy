@@ -947,9 +947,12 @@ export default function ImageWorkbench() {
                   <b>{group.item_count}</b>
                 </div>
                 <div className="image-workbench-batch-group-samples">
-                  {group.sample_images.slice(0, 6).map((sample) => (
-                    <img key={`${sample.case_id}:${sample.filename}`} src={sample.preview_url} alt={sample.filename} loading="lazy" />
-                  ))}
+                  {group.sample_images
+                    .filter((sample): sample is typeof sample & { preview_url: string } => Boolean(sample.preview_url))
+                    .slice(0, 6)
+                    .map((sample) => (
+                      <img key={`${sample.case_id}:${sample.filename}`} src={sample.preview_url} alt={sample.filename} loading="lazy" />
+                    ))}
                 </div>
                 <div className="image-workbench-batch-group-badges">
                   <span className="preflight-state warn">{group.orientation_label}</span>
@@ -1123,9 +1126,12 @@ export default function ImageWorkbench() {
                     <b>{group.item_count}</b>
                   </div>
                   <div className="image-workbench-batch-group-samples">
-                    {group.sample_images.slice(0, 5).map((sample) => (
-                      <img key={`${sample.case_id}:${sample.filename}`} src={sample.preview_url} alt={sample.filename} loading="lazy" />
-                    ))}
+                    {group.sample_images
+                      .filter((sample): sample is typeof sample & { preview_url: string } => Boolean(sample.preview_url))
+                      .slice(0, 5)
+                      .map((sample) => (
+                        <img key={`${sample.case_id}:${sample.filename}`} src={sample.preview_url} alt={sample.filename} loading="lazy" />
+                      ))}
                   </div>
                   <div className="image-workbench-batch-group-badges">
                     <span className={`preflight-state ${processingModeClass(group.processing_mode)}`}>{group.processing_mode_label || processingModeLabel(t, group.processing_mode)}</span>
@@ -1301,9 +1307,15 @@ export default function ImageWorkbench() {
                     <button className="image-workbench-check" onClick={() => toggleOne(item)} aria-label={t("manualAngleAssist.selectAria")}>
                       {isSelected ? <Ico name="check" size={12} /> : null}
                     </button>
-                    <a href={item.preview_url} target="_blank" rel="noreferrer" title={t("manualAngleAssist.openPreviewTitle")}>
-                      <img src={item.preview_url} alt={item.filename} loading="lazy" />
-                    </a>
+                    {item.preview_url ? (
+                      <a href={item.preview_url} target="_blank" rel="noreferrer" title={t("manualAngleAssist.openPreviewTitle")}>
+                        <img src={item.preview_url} alt={item.filename} loading="lazy" />
+                      </a>
+                    ) : (
+                      <div className="image-workbench-thumb-missing" style={{ display: "grid", placeItems: "center", width: "100%", height: "100%", fontSize: 11, color: "var(--ink-3)" }}>
+                        文件缺失
+                      </div>
+                    )}
                   </div>
                   <div className="manual-angle-assist-info">
                     <div className="manual-angle-assist-name" title={item.filename}>{item.filename}</div>
@@ -1500,7 +1512,11 @@ export default function ImageWorkbench() {
 	              {selected.has(keyOf(item)) ? <Ico name="check" size={12} /> : null}
             </button>
             <div className="image-workbench-thumb">
-              <img src={item.preview_url} alt={item.filename} loading="lazy" />
+              {item.preview_url ? (
+                <img src={item.preview_url} alt={item.filename} loading="lazy" />
+              ) : (
+                <span style={{ fontSize: 11, color: "var(--ink-3)" }}>文件缺失</span>
+              )}
             </div>
             <div className="image-workbench-card-body">
               <div className="image-workbench-card-title" title={item.filename}>{item.filename}</div>
@@ -1637,12 +1653,19 @@ export default function ImageWorkbench() {
               </div>
             )}
             <div className="image-workbench-review-grid">
-              {angleReviewImages.map((image) => (
-                <a key={`${image.case_id}:${image.filename}`} href={image.preview_url} target="_blank" rel="noreferrer" className="image-workbench-review-image">
-                  <img src={image.preview_url} alt={image.filename} loading="lazy" />
-                  <span title={image.filename}>{image.filename}</span>
-                </a>
-              ))}
+              {angleReviewImages.map((image) =>
+                image.preview_url ? (
+                  <a key={`${image.case_id}:${image.filename}`} href={image.preview_url} target="_blank" rel="noreferrer" className="image-workbench-review-image">
+                    <img src={image.preview_url} alt={image.filename} loading="lazy" />
+                    <span title={image.filename}>{image.filename}</span>
+                  </a>
+                ) : (
+                  <div key={`${image.case_id}:${image.filename}`} className="image-workbench-review-image">
+                    <span style={{ fontSize: 11, color: "var(--ink-3)" }}>文件缺失</span>
+                    <span title={image.filename}>{image.filename}</span>
+                  </div>
+                ),
+              )}
             </div>
             <div className="image-workbench-review-footer">
               <span>
