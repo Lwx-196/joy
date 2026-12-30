@@ -543,6 +543,7 @@ test.describe("ToolCenter UI", () => {
 
     // 2) Dashboard: review links point to /cases?review_status=... (zero broken ?review= links)
     await page.goto("/");
+    await expect(page.locator('a[href*="/cases?review_status="]').first()).toBeVisible({ timeout: 10_000 });
     const badReviewLinks = await page.locator('a[href*="/cases?review="]').count();
     expect(badReviewLinks).toBe(0);
     const goodReviewLinks = await page.locator('a[href*="/cases?review_status="]').count();

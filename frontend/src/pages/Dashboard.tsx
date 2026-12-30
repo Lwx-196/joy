@@ -217,7 +217,7 @@ export default function Dashboard() {
 
             <div className="ll-hero-center">
               <div className="ll-hero-title-group">
-                <h1 className="ll-hero-cn">
+                <h1 className="page-title ll-hero-cn">
                   <span className="ll-cn-row">
                     <span>{t("exhibition.heroTitleLine1A")}</span>
                     <span className="ll-cn-gap" />
