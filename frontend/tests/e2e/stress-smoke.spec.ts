@@ -1,4 +1,10 @@
 import { test, expect, type Page, type Response } from "@playwright/test";
+import {
+  findCaseWithRenderHistory,
+  findImageWorkbenchTarget,
+  findSupplementCandidateCaseId,
+  listRealCaseIds,
+} from "./helpers/real-data";
 
 function collectRuntimeFailures(page: Page) {
   const consoleErrors: string[] = [];
@@ -21,9 +27,9 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(overflow).toBeLessThanOrEqual(2);
 }
 
-async function expectVisibleImagesLoaded(page: Page, min = 1) {
+async function expectVisibleImagesLoaded(page: Page, min = 1, selector = "img:visible") {
   const viewportStats = () =>
-    page.locator("img:visible").evaluateAll((imgs) =>
+    page.locator(selector).evaluateAll((imgs) =>
       imgs
         .filter((img) => {
           const rect = (img as HTMLImageElement).getBoundingClientRect();
@@ -53,7 +59,7 @@ async function capture(page: Page, name: string) {
 // Long-term: hardening N19 will fixture this with synthetic data so CI can run.
 test.describe("stress smoke: real full-chain surfaces", () => {
   test.skip(!process.env.SMOKE_STRESS, "Set SMOKE_STRESS=1 with prepared stress fixture to run");
-  test("main pages, images, render history, supplement candidates, and AI QA load cleanly", async ({ page }) => {
+  test("main pages, images, render history, supplement candidates, and AI QA load cleanly", async ({ page, request }) => {
     const failures = collectRuntimeFailures(page);
 
     await page.goto("/cases");
@@ -62,16 +68,20 @@ test.describe("stress smoke: real full-chain surfaces", () => {
     await expectNoHorizontalOverflow(page);
     await capture(page, "cases");
 
-    await page.goto("/images");
+    const imageTarget = await findImageWorkbenchTarget(request);
+    test.skip(!imageTarget, "No real image workbench queue item with a loadable preview is available for stress smoke");
+    await page.goto(`/images?status=all&case_id=${imageTarget!.caseId}&q=${encodeURIComponent(imageTarget!.searchTerm)}`);
     await expect(page.locator("h1.page-title").first()).toBeVisible({ timeout: 15_000 });
-    await page.locator(".image-workbench-filters select").first().selectOption("all");
-    await page.getByPlaceholder("搜索案例 / 文件 / 部位").fill("术前术中术后即刻");
-    await expect(page.locator(".image-workbench-card").first()).toBeVisible({ timeout: 15_000 });
-    await expectVisibleImagesLoaded(page, 4);
+    const firstImageCard = page.locator(".image-workbench-card").first();
+    await expect(firstImageCard).toBeVisible({ timeout: 15_000 });
+    await firstImageCard.scrollIntoViewIfNeeded();
+    await expectVisibleImagesLoaded(page, 1, ".image-workbench-card img:visible");
     await expectNoHorizontalOverflow(page);
     await capture(page, "images");
 
-    await page.goto("/cases/126");
+    const historyTarget = await findCaseWithRenderHistory(request);
+    test.skip(!historyTarget, "No real render history snapshots are available for stress smoke");
+    await page.goto(`/cases/${historyTarget!.caseId}`);
     await expect(page.locator("main#main-content")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("h1, h2").first()).toBeVisible({ timeout: 15_000 });
     const renderHistory = page.locator('[data-testid="render-history-trigger"]');
@@ -82,20 +92,23 @@ test.describe("stress smoke: real full-chain surfaces", () => {
     if (await firstSnapshot.count()) {
       await firstSnapshot.locator("button").first().click();
       await expect(page.locator('[data-testid="lightbox"]')).toBeVisible({ timeout: 10_000 });
-      await expectVisibleImagesLoaded(page, 1);
+      await expectVisibleImagesLoaded(page, 1, '[data-testid="lightbox"] img:visible');
       await page.keyboard.press("Escape");
     }
     await page.keyboard.press("Escape");
     await expectNoHorizontalOverflow(page);
-    await capture(page, "case-126");
+    await capture(page, `case-${historyTarget!.caseId}`);
 
-    await page.goto("/cases/1");
+    const supplementCaseId = await findSupplementCandidateCaseId(request);
+    const firstCaseId = supplementCaseId || Number(process.env.STRESS_CASE_ID || "") || (await listRealCaseIds(request, 1))[0];
+    test.skip(!firstCaseId, "No real case is available for supplement candidate smoke");
+    await page.goto(`/cases/${firstCaseId}`);
     await expect(page.locator("main#main-content")).toBeVisible({ timeout: 15_000 });
     const supplementTrigger = page.getByRole("button", { name: /查找可补图|收起补图候选/ }).first();
-    if (await supplementTrigger.count()) {
+    if (supplementCaseId && await supplementTrigger.count()) {
       await supplementTrigger.click();
       await expect(page.locator(".supplement-candidate-card").first()).toBeVisible({ timeout: 15_000 });
-      await expectVisibleImagesLoaded(page, 1);
+      await expectVisibleImagesLoaded(page, 1, ".supplement-candidate-card img:visible");
     }
     await expectNoHorizontalOverflow(page);
     await capture(page, "supplement-candidates");

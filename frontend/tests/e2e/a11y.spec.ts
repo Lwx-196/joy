@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { findCaseWithRenderHistory } from "./helpers/real-data";
 
 /**
  * Cross-route axe-core a11y scan. Phase 4 manually verified 11 routes are 0
@@ -84,8 +85,10 @@ test.describe("a11y: 0 axe violations across routes", () => {
   });
 
   // === 阶段 12 新增 ===
-  test("/cases/126 CaseDetail with Lightbox open", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("CaseDetail with Lightbox open", async ({ page, request }) => {
+    const target = await findCaseWithRenderHistory(request);
+    test.skip(!target, "No real render history snapshots are available for lightbox a11y");
+    await page.goto(`/cases/${target!.caseId}`);
     await expect(page.locator("h1, h2").first()).toBeVisible({ timeout: 15_000 });
     await page.locator('[data-testid="render-history-trigger"]').click();
     await expect(page.locator('[data-testid="render-history-drawer"]')).toBeVisible();
@@ -97,12 +100,14 @@ test.describe("a11y: 0 axe violations across routes", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(
       results.violations,
-      `/cases/126 lightbox open a11y violations:\n${JSON.stringify(results.violations, null, 2)}`
+      `/cases/${target!.caseId} lightbox open a11y violations:\n${JSON.stringify(results.violations, null, 2)}`
     ).toEqual([]);
   });
 
-  test("/cases/126 CaseDetail with Restore confirm modal open", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("CaseDetail with Restore confirm modal open", async ({ page, request }) => {
+    const target = await findCaseWithRenderHistory(request);
+    test.skip(!target, "No real render history snapshots are available for restore-confirm a11y");
+    await page.goto(`/cases/${target!.caseId}`);
     await expect(page.locator("h1, h2").first()).toBeVisible({ timeout: 15_000 });
     await page.locator('[data-testid="render-history-trigger"]').click();
     await expect(page.locator('[data-testid="render-history-drawer"]')).toBeVisible();
@@ -114,7 +119,7 @@ test.describe("a11y: 0 axe violations across routes", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(
       results.violations,
-      `/cases/126 restore-confirm open a11y violations:\n${JSON.stringify(results.violations, null, 2)}`
+      `/cases/${target!.caseId} restore-confirm open a11y violations:\n${JSON.stringify(results.violations, null, 2)}`
     ).toEqual([]);
   });
 });

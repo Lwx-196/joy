@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { findCaseWithRenderHistory, type RenderHistoryTarget } from "./helpers/real-data";
 
 /**
  * Critical flows that require the real backend (default 5291 via /api proxy):
@@ -9,6 +10,17 @@ import { test, expect } from "@playwright/test";
  *
  * Backend db (case-workbench.db) is read-only for these tests — no writes.
  */
+
+async function gotoRenderHistoryCase(
+  page: import("@playwright/test").Page,
+  request: import("@playwright/test").APIRequestContext,
+  minSnapshots = 1,
+): Promise<RenderHistoryTarget> {
+  const target = await findCaseWithRenderHistory(request, { minSnapshots });
+  test.skip(!target, `No real case has at least ${minSnapshots} render history snapshot(s)`);
+  await page.goto(`/cases/${target!.caseId}`);
+  return target!;
+}
 
 test.describe("critical-flows", () => {
   test("Cases: category filter narrows list", async ({ page }) => {
@@ -90,11 +102,11 @@ test.describe("critical-flows", () => {
   });
 
   // === 阶段 12 新增 ===
-  // case 126 的 .history/ 有真实 fixture 快照（≥3 张），是这些用例的实测样本。
-  // 直接 goto /cases/126 而不是从列表 click first，避免顺序依赖。
+  // These history/lightbox tests require real archived snapshots. The live DB
+  // drifts, so select a case from the API instead of pinning to case 126.
 
-  test("Lightbox opens via snapshot click and Esc closes (case 126)", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("Lightbox opens via snapshot click and Esc closes", async ({ page, request }) => {
+    await gotoRenderHistoryCase(page, request);
     const trigger = page.locator('[data-testid="render-history-trigger"]');
     await expect(trigger).toBeVisible({ timeout: 15_000 });
     await trigger.click();
@@ -121,8 +133,8 @@ test.describe("critical-flows", () => {
     await expect(drawer).toHaveCount(0);
   });
 
-  test("Lightbox: ArrowRight / ArrowLeft navigate snapshots (case 126)", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("Lightbox: ArrowRight / ArrowLeft navigate snapshots", async ({ page, request }) => {
+    await gotoRenderHistoryCase(page, request, 2);
     await page.locator('[data-testid="render-history-trigger"]').click();
     await expect(page.locator('[data-testid="render-history-drawer"]')).toBeVisible();
 
@@ -150,8 +162,8 @@ test.describe("critical-flows", () => {
     await expect(lightbox).toHaveAttribute("data-current-index", "0");
   });
 
-  test("Lightbox: +/0 keyboard zoom and reset (case 126)", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("Lightbox: +/0 keyboard zoom and reset", async ({ page, request }) => {
+    await gotoRenderHistoryCase(page, request, 2);
     await page.locator('[data-testid="render-history-trigger"]').click();
     await expect(page.locator('[data-testid="render-history-drawer"]')).toBeVisible();
 
@@ -188,34 +200,38 @@ test.describe("critical-flows", () => {
     await expect(area).toHaveAttribute("data-zoom", "100");
   });
 
-  test("RenderHistoryDrawer: brand selector switches local query (case 126)", async ({ page }) => {
-    await page.goto("/cases/126");
+  test("RenderHistoryDrawer: brand selector switches local query", async ({ page, request }) => {
+    const target = await gotoRenderHistoryCase(page, request);
     await page.locator('[data-testid="render-history-trigger"]').click();
     const drawer = page.locator('[data-testid="render-history-drawer"]');
     await expect(drawer).toBeVisible();
 
-    // 默认 fumei 应有快照
+    // Default fumei should have snapshots because the probe selected it.
     await expect(page.locator('[data-testid="render-history-item"]').first()).toBeVisible({
       timeout: 10_000,
     });
     const fumeiCount = await page.locator('[data-testid="render-history-item"]').count();
     expect(fumeiCount).toBeGreaterThan(0);
 
-    // 切到 shimei → 列表为空（case 126 无 shimei history）
+    // Switching any available alternate brand should not break the drawer.
     const select = page.locator('[data-testid="render-history-brand-select"]');
-    await select.selectOption("shimei");
-    await expect(page.locator('[data-testid="render-history-item"]')).toHaveCount(0, {
-      timeout: 5_000,
-    });
+    const options = await select.locator("option").evaluateAll((opts) =>
+      opts.map((opt) => (opt as HTMLOptionElement).value).filter(Boolean)
+    );
+    const alternate = options.find((value) => value !== target.brand);
+    if (alternate) {
+      await select.selectOption(alternate);
+      await expect(drawer).toBeVisible();
+    }
 
-    // 切回 fumei → 列表回来
-    await select.selectOption("fumei");
+    // Switch back to the probed brand and the snapshot list should return.
+    await select.selectOption(target.brand);
     await expect(page.locator('[data-testid="render-history-item"]').first()).toBeVisible({
       timeout: 5_000,
     });
   });
 
-  test("RenderRestoreConfirm: cancel does not call API (case 126)", async ({ page }) => {
+  test("RenderRestoreConfirm: cancel does not call API", async ({ page, request }) => {
     // 监听 POST /restore，确认取消时不会被触发
     let restoreCalled = false;
     page.on("request", (req) => {
@@ -224,7 +240,7 @@ test.describe("critical-flows", () => {
       }
     });
 
-    await page.goto("/cases/126");
+    await gotoRenderHistoryCase(page, request);
     await page.locator('[data-testid="render-history-trigger"]').click();
     await expect(page.locator('[data-testid="render-history-drawer"]')).toBeVisible();
 

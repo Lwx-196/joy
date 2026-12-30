@@ -1,48 +1,25 @@
 import { test, expect } from "@playwright/test";
+import { findSourceOverrideTarget } from "./helpers/real-data";
 
 /**
  * Stage B: 单张源图 phase / view 手动覆盖。
  *
- * Uses a real current source image on case 126. The fixture/live DB has drifted
- * over time, so the test selects an existing auto-classified before image from
- * the API instead of pinning to a historical filename.
+ * Uses a real current source image selected from the live/stress API. The DB has
+ * drifted over time, so the test no longer pins to case 126 or a historical
+ * filename.
  *
  * Each test cleans its own override in afterEach so the DB is restored
  * (other suites assume read-only against case-workbench.db).
  */
 
-const CASE_ID = 126;
-
-async function pickTargetImage(request: import("@playwright/test").APIRequestContext) {
-  const resp = await request.get(`/api/cases/${CASE_ID}`);
-  expect(resp.ok()).toBeTruthy();
-  const detail = await resp.json();
-  const imageFiles: string[] = detail.meta?.image_files ?? [];
-  const metadata = new Map<string, Record<string, unknown>>(
-    (detail.skill_image_metadata ?? [])
-      .filter((item: { filename?: string | null }) => item.filename)
-      .map((item: { filename: string }) => [item.filename, item])
-  );
-  const target = imageFiles.find((filename) => {
-    const meta = metadata.get(filename);
-    return (
-      meta?.phase === "before" &&
-      meta?.phase_override_source !== "manual" &&
-      meta?.view_override_source !== "manual"
-    );
-  });
-  expect(target, "case 126 should have a real auto-classified before image").toBeTruthy();
-  return target as string;
-}
-
 function sourceThumb(page: import("@playwright/test").Page, filename: string) {
   return page.locator(`.thumb[data-source-file="${filename.replace(/"/g, '\\"')}"]`);
 }
 
-async function clearOverride(request: import("@playwright/test").APIRequestContext, filename: string) {
+async function clearOverride(request: import("@playwright/test").APIRequestContext, caseId: number, filename: string) {
   // PATCH with empty strings drops both dimensions and deletes the row.
   await request.patch(
-    `/api/cases/${CASE_ID}/images/${encodeURIComponent(filename)}`,
+    `/api/cases/${caseId}/images/${encodeURIComponent(filename)}`,
     { data: { manual_phase: "", manual_view: "" } },
   );
 }
@@ -52,9 +29,11 @@ test.describe("source-image-override", () => {
     page,
     request,
   }) => {
-    const targetImage = await pickTargetImage(request);
-    await clearOverride(request, targetImage); // ensure clean baseline
-    await page.goto(`/cases/${CASE_ID}`);
+    const targetInfo = await findSourceOverrideTarget(request);
+    test.skip(!targetInfo, "No real auto-classified before image is available in the current DB");
+    const { caseId, filename: targetImage } = targetInfo!;
+    await clearOverride(request, caseId, targetImage); // ensure clean baseline
+    await page.goto(`/cases/${caseId}`);
     const target = sourceThumb(page, targetImage);
     await target.scrollIntoViewIfNeeded();
     await expect(target).toBeVisible();
@@ -79,18 +58,20 @@ test.describe("source-image-override", () => {
       await expect(reloaded).toHaveAttribute("data-manual", "1");
       await expect(reloaded.locator(".role")).toHaveClass(/role post/);
     } finally {
-      await clearOverride(request, targetImage);
+      await clearOverride(request, caseId, targetImage);
     }
   });
 
   test("clear-all returns image to skill auto group", async ({ page, request }) => {
-    const targetImage = await pickTargetImage(request);
+    const targetInfo = await findSourceOverrideTarget(request);
+    test.skip(!targetInfo, "No real auto-classified before image is available in the current DB");
+    const { caseId, filename: targetImage } = targetInfo!;
     // Pre-seed an override directly via API
     await request.patch(
-      `/api/cases/${CASE_ID}/images/${encodeURIComponent(targetImage)}`,
+      `/api/cases/${caseId}/images/${encodeURIComponent(targetImage)}`,
       { data: { manual_phase: "before", manual_view: "side" } },
     );
-    await page.goto(`/cases/${CASE_ID}`);
+    await page.goto(`/cases/${caseId}`);
     const target = sourceThumb(page, targetImage);
 
     try {
@@ -105,14 +86,16 @@ test.describe("source-image-override", () => {
       await page.reload();
       await expect(sourceThumb(page, targetImage)).toHaveAttribute("data-manual", "0");
     } finally {
-      await clearOverride(request, targetImage);
+      await clearOverride(request, caseId, targetImage);
     }
   });
 
   test("invalid PATCH returns 400 (defense in depth)", async ({ request }) => {
-    const targetImage = await pickTargetImage(request);
+    const targetInfo = await findSourceOverrideTarget(request);
+    test.skip(!targetInfo, "No real auto-classified before image is available in the current DB");
+    const { caseId, filename: targetImage } = targetInfo!;
     const resp = await request.patch(
-      `/api/cases/${CASE_ID}/images/${encodeURIComponent(targetImage)}`,
+      `/api/cases/${caseId}/images/${encodeURIComponent(targetImage)}`,
       { data: { manual_phase: "operative" } },
     );
     expect(resp.status()).toBe(400);

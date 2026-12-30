@@ -17,7 +17,7 @@ const frontendUrl = args.frontend || defaultFrontend;
 const backendPort = new URL(backendUrl).port || "5291";
 const frontendPort = new URL(frontendUrl).port || "5292";
 const runId = args.runId || `stress-${new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}-${crypto.randomBytes(3).toString("hex")}`;
-const resultRoot = path.resolve(repoRoot, "stress-results", runId);
+const resultRoot = path.resolve(args.resultRoot || path.join(repoRoot, "stress-results", runId));
 const outputRoot = path.join(resultRoot, "artifacts");
 const dbPath = path.join(resultRoot, "case-workbench-stress.db");
 const casesRoot = path.join(resultRoot, "cases");
@@ -83,6 +83,7 @@ async function main() {
   await writeReport({ prep });
   cleanup();
   console.log(`stress run complete: ${resultRoot}`);
+  process.exit(failures.length ? 1 : 0);
 }
 
 function parseArgs(items) {
@@ -107,6 +108,7 @@ async function prepareData() {
     "--dest-db", dbPath,
     "--cases-root", casesRoot,
     "--limit", String(selectedLimit),
+    "--dataless-policy", args.datalessPolicy || "skip",
     ...(args.cases ? ["--case-ids", args.cases] : []),
   ], { cwd: repoRoot, encoding: "utf-8" });
   if (proc.status !== 0) {
@@ -145,10 +147,17 @@ async function startServices() {
     CASE_WORKBENCH_STRESS_RUN_ID: runId,
     CASE_WORKBENCH_AI_ALLOW_EXTERNAL: args.allowExternalAi === "1" ? "1" : "0",
   };
-  children.push(spawn("./start.sh", { cwd: repoRoot, env, stdio: ["ignore", "pipe", "pipe"] }));
+  const pythonBin = args.python || process.env.PYTHON || path.join(repoRoot, ".venv", "bin", "python");
+  children.push(spawn(pythonBin, ["-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", backendPort], {
+    cwd: repoRoot,
+    env,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  }));
   children.push(spawn("npm", ["run", "dev", "--", "--host", "127.0.0.1", "--port", frontendPort], {
     cwd: path.join(repoRoot, "frontend"),
     env: { ...env, VITE_API_PROXY_TARGET: backendUrl },
+    detached: true,
     stdio: ["ignore", "pipe", "pipe"],
   }));
   for (const child of children) {
@@ -161,8 +170,8 @@ async function startServices() {
 
 async function preflight() {
   const status = await fetchJson(`${backendUrl}/api/stress/status`, { method: "GET" }, { metricName: "preflight.stress-status" });
-  const expectedRoot = "/Users/a1234/Desktop/案例生成器/case-workbench";
-  if (status.repo_root !== expectedRoot) failFast(`wrong project root: ${status.repo_root}`);
+  const expectedRoot = path.resolve(repoRoot);
+  if (path.resolve(status.repo_root) !== expectedRoot) failFast(`wrong project root: ${status.repo_root}; expected ${expectedRoot}`);
   if (!status.stress_mode) failFast("backend is not running with CASE_WORKBENCH_STRESS_MODE=1");
   if (status.db_is_default) failFast("backend is using the default DB; refusing to stress-test main DB");
   if (!status.output_root) failFast("CASE_WORKBENCH_OUTPUT_ROOT is required");
@@ -191,9 +200,9 @@ async function phaseReadonly() {
   const endpoints = [
     "/api/stress/status",
     "/api/cases?page=1&page_size=20",
-    "/api/cases/126",
-    "/api/cases/126/render/latest",
-    "/api/cases/126/render/jobs?limit=10",
+    `/api/cases/${selectedCaseIds[0]}`,
+    `/api/cases/${selectedCaseIds[0]}/render/latest`,
+    `/api/cases/${selectedCaseIds[0]}/render/jobs?limit=10`,
     "/api/image-workbench/queue?status=review_needed&limit=50",
     "/api/render/quality-queue?status=review_required&limit=20",
     "/api/cases/simulation-jobs/quality-queue?status=all&limit=20",
@@ -314,7 +323,10 @@ async function phaseBrowser() {
       ...process.env,
       PLAYWRIGHT_BASE_URL: frontendUrl,
       API_PROXY_TARGET: backendUrl,
+      SMOKE_STRESS: "1",
       STRESS_SCREENSHOT_DIR: screenshotsDir,
+      STRESS_CASE_ID: String(selectedCaseIds[0] || ""),
+      STRESS_SELECTED_CASE_IDS: selectedCaseIds.join(","),
     },
   });
   await fs.writeFile(path.join(resultRoot, "playwright-stress.log"), `${proc.stdout || ""}\n${proc.stderr || ""}`);
@@ -561,10 +573,29 @@ function summarizeRenderRootCauses(batch, preview) {
 
 function cleanup() {
   for (const child of children) {
-    try {
-      child.kill("SIGTERM");
-    } catch {
-      // already gone
+    if (child.pid) {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {
+        // process group may not exist
+      }
+      try {
+        process.kill(child.pid, "SIGTERM");
+      } catch {
+        // already gone
+      }
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // process group may not exist
+      }
+      try {
+        process.kill(child.pid, "SIGKILL");
+      } catch {
+        // already gone
+      }
     }
+    child.stdout?.destroy();
+    child.stderr?.destroy();
   }
 }

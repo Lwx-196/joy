@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import shutil
 import sqlite3
+import subprocess
 from pathlib import Path
 
 
@@ -18,6 +20,38 @@ SKIP_DIRS = {
 
 def _ignore(_dir: str, names: list[str]) -> set[str]:
     return {name for name in names if name in SKIP_DIRS or name == ".DS_Store"}
+
+
+def _find_dataless_paths(source_dir: Path) -> set[Path]:
+    if platform.system() != "Darwin":
+        return set()
+    find_bin = shutil.which("find") or "/usr/bin/find"
+    try:
+        proc = subprocess.run(
+            [find_bin, str(source_dir), "-flags", "+dataless", "-print"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    if proc.returncode != 0:
+        return set()
+    return {Path(line).expanduser().resolve() for line in proc.stdout.splitlines() if line.strip()}
+
+
+def _ignore_with_dataless(dataless_paths: set[Path], skipped: list[str]):
+    def _inner(dir_name: str, names: list[str]) -> set[str]:
+        ignored = _ignore(dir_name, names)
+        for name in names:
+            candidate = (Path(dir_name) / name).expanduser().resolve()
+            if candidate in dataless_paths:
+                ignored.add(name)
+                skipped.append(str(candidate))
+        return ignored
+
+    return _inner
 
 
 def _select_case_ids(conn: sqlite3.Connection, requested: str | None, limit: int) -> list[int]:
@@ -51,6 +85,16 @@ def main() -> None:
     parser.add_argument("--cases-root", required=True)
     parser.add_argument("--case-ids", default="")
     parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument(
+        "--dataless-policy",
+        choices=("skip", "fail", "include"),
+        default="skip",
+        help=(
+            "How to handle macOS/iCloud dataless placeholders. "
+            "'skip' avoids runtime IO hangs, 'fail' stops with diagnostics, "
+            "and 'include' preserves the old copytree behavior."
+        ),
+    )
     args = parser.parse_args()
 
     source_db = Path(args.source_db).expanduser().resolve()
@@ -66,6 +110,7 @@ def main() -> None:
     conn.row_factory = sqlite3.Row
     selected = _select_case_ids(conn, args.case_ids or None, max(1, args.limit))
     cloned: list[dict[str, str | int]] = []
+    dataless_skipped: list[dict[str, str | int]] = []
     for case_id in selected:
         row = conn.execute(
             "SELECT id, abs_path FROM cases WHERE id = ? AND trashed_at IS NULL",
@@ -79,7 +124,35 @@ def main() -> None:
         target_dir = cases_root / f"case-{case_id}-{source_dir.name}"
         if target_dir.exists():
             shutil.rmtree(target_dir)
-        shutil.copytree(source_dir, target_dir, ignore=_ignore)
+        skipped_paths: list[str] = []
+        dataless_paths = set() if args.dataless_policy == "include" else _find_dataless_paths(source_dir)
+        if dataless_paths and args.dataless_policy == "fail":
+            raise SystemExit(
+                json.dumps(
+                    {
+                        "error": "dataless files detected in source case directory",
+                        "case_id": case_id,
+                        "source_abs_path": str(source_dir),
+                        "dataless_count": len(dataless_paths),
+                        "sample": [str(p) for p in sorted(dataless_paths)[:20]],
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        shutil.copytree(
+            source_dir,
+            target_dir,
+            ignore=_ignore if args.dataless_policy == "include" else _ignore_with_dataless(dataless_paths, skipped_paths),
+        )
+        if skipped_paths:
+            dataless_skipped.append(
+                {
+                    "case_id": case_id,
+                    "source_abs_path": str(source_dir),
+                    "skipped_count": len(skipped_paths),
+                    "sample": skipped_paths[:20],
+                }
+            )
         conn.execute(
             "UPDATE cases SET abs_path = ?, original_abs_path = COALESCE(original_abs_path, ?) WHERE id = ?",
             (str(target_dir), str(source_dir), case_id),
@@ -105,6 +178,7 @@ def main() -> None:
                 "case_id": case_id,
                 "source_abs_path": str(source_dir),
                 "stress_abs_path": str(target_dir),
+                "dataless_skipped_count": len(skipped_paths),
             }
         )
     conn.commit()
@@ -118,6 +192,8 @@ def main() -> None:
                 "cases_root": str(cases_root),
                 "selected_case_ids": [item["case_id"] for item in cloned],
                 "cloned": cloned,
+                "dataless_policy": args.dataless_policy,
+                "dataless_skipped": dataless_skipped,
             },
             ensure_ascii=False,
         )
